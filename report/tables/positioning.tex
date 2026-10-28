@@ -1,0 +1,20 @@
+% Manually authored literature comparison; experimental tables are generated separately.
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}p{3.65cm}>{\raggedright\arraybackslash}p{4.05cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Work & Symbolic analysis / evidence & LLM role & Research focus \\
+\midrule
+Munson et al.~\cite{munson2025} & Semgrep SARIF and Java source & Assess findings with varied prompting strategies & Model and prompt effects on OWASP Java \\
+\addlinespace[3pt]
+ZeroFalse~\cite{zerofalse} & CodeQL traces and enriched code context & CWE-guided alert adjudication & Evidence enrichment and model/prompt comparisons \\
+\addlinespace[3pt]
+Chen et al.~\cite{chen2027validation} & Multiple SAST tools and Joern CPGs & Validate alerts and explain taint flows & Evidence-grounded validation across datasets \\
+\addlinespace[3pt]
+LLMDFA~\cite{llmdfa} & Parsers, function summaries and SMT solving & Synthesize tools and summarize dataflow & Customizable dataflow analysis and path feasibility \\
+\addlinespace[3pt]
+IRIS~\cite{iris} & CodeQL dataflow paths and code context & Infer taint specifications and filter paths & Whole-repository vulnerability detection \\
+\addlinespace[3pt]
+Sifting the Noise~\cite{sifting2026} & SAST alerts and repository access & Inspect code through agent workflows & Agent/model effects, true-positive loss and cost \\
+\addlinespace[3pt]
+NeuroSym (this study) & Frozen Semgrep warnings and bounded Python analysis & Judge warnings from code or extracted facts & Increment over deterministic refinement; effect of a gate on identical replies \\
+\bottomrule
+\end{tabularx}
