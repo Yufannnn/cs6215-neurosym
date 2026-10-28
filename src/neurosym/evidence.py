@@ -157,6 +157,147 @@ class Unsupported(Exception):
 
 # ---------------------------------------------------------------- the analysis
 
+_UNBOUND_IMPORT = "<unbound>"
+_NON_IMPORT = "<value>"
+
+
+class _ImportBindings:
+    """Lexical, statement-position import environments, independent of value walking.
+
+    Branches keep only agreed bindings as definite. Imports inside loop/exception
+    control flow are deliberately unsupported; scanning those bodies must never
+    turn their last visited import into a certificate for another path.
+    """
+    def __init__(self, module, func):
+        self.at = {}
+        self.flags = set()
+        _, self.module_import_names = self._names(module.body)
+        self.module = self._walk(module.body, {}) or {}
+        self.local_names, self.local_imports = self._names(func.body)
+        self.local_names |= {a.arg for a in func.args.posonlyargs + func.args.args + func.args.kwonlyargs}
+        self.local_names |= {a.arg for a in (func.args.vararg, func.args.kwarg) if a}
+        self.enclosing_names = set()
+        enclosing_aliases = {}
+        for outer in ast.walk(module):
+            if isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) and outer is not func \
+                    and any(n is func for n in ast.walk(outer)):
+                if isinstance(outer, ast.Lambda):
+                    continue
+                names, _ = self._names(outer.body)
+                names |= {a.arg for a in outer.args.posonlyargs + outer.args.args + outer.args.kwonlyargs}
+                names |= {a.arg for a in (outer.args.vararg, outer.args.kwarg) if a}
+                self.enclosing_names |= names
+                for stmt in self._statements(outer.body):
+                    if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                        for name, target in self._aliases(stmt).items():
+                            enclosing_aliases.setdefault(name, set()).add(target)
+        entry = dict(self.module)
+        entry.update({name: frozenset({_UNBOUND_IMPORT} | enclosing_aliases.get(name, set()))
+                      for name in self.enclosing_names})
+        entry.update({name: frozenset({_UNBOUND_IMPORT}) for name in self.local_names})
+        self._walk(func.body, entry)
+
+    def _nodes(self, node):
+        """Nodes evaluated in this statement, excluding nested statement/scope bodies."""
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            return
+        for child in ast.iter_child_nodes(node):
+            if not isinstance(child, ast.stmt):
+                yield from self._nodes(child)
+
+    def _aliases(self, stmt):
+        if isinstance(stmt, ast.Import):
+            return {a.asname or a.name.split('.')[0]: a.name if a.asname else a.name.split('.')[0]
+                    for a in stmt.names}
+        if stmt.level or any(a.name == '*' for a in stmt.names):
+            self.flags.add("unsupported:relative_or_star_import")
+            return {a.asname or a.name: _UNBOUND_IMPORT for a in stmt.names}
+        return {a.asname or a.name: f"{stmt.module}.{a.name}" for a in stmt.names}
+
+    def _names(self, body):
+        bound, imported = set(), set()
+        for stmt in body:
+            if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                names = set(self._aliases(stmt))
+                bound |= names
+                imported |= names
+            elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                bound.add(stmt.name)
+                continue
+            else:
+                for node in self._nodes(stmt):
+                    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+                        bound.add(node.id)
+                    elif isinstance(node, ast.pattern):
+                        bound |= _captures(node)
+                    elif isinstance(node, ast.ExceptHandler) and node.name:
+                        bound.add(node.name)
+                for block in _child_blocks(stmt):
+                    names, aliases = self._names(block.body if isinstance(block, ast.match_case) else block)
+                    bound |= names
+                    imported |= aliases
+        return bound, imported
+
+    def _statements(self, body):
+        for stmt in body:
+            yield stmt
+            for block in _child_blocks(stmt):
+                yield from self._statements(block.body if isinstance(block, ast.match_case) else block)
+
+    @staticmethod
+    def _join(*envs):
+        envs = [e for e in envs if e is not None]
+        if not envs:
+            return None
+        return {name: frozenset().union(*(e.get(name, frozenset({_UNBOUND_IMPORT})) for e in envs))
+                for name in set().union(*(e.keys() for e in envs))}
+
+    def _walk(self, body, env):
+        env = dict(env)
+        for stmt in body:
+            for node in self._nodes(stmt):
+                self.at[id(node)] = dict(env)
+            if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                env.update({name: frozenset({value}) for name, value in self._aliases(stmt).items()})
+            elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                env[stmt.name] = frozenset({_NON_IMPORT})
+            elif isinstance(stmt, ast.If):
+                try:
+                    chosen = bool(ast.literal_eval(stmt.test))
+                except (ValueError, TypeError):
+                    chosen = None
+                # Record dead branches for diagnostics, but never merge their bindings.
+                yes = self._walk(stmt.body, env)
+                no = self._walk(stmt.orelse, env)
+                env = yes if chosen is True else no if chosen is False else self._join(yes, no)
+                if env is None:
+                    return None
+            elif isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                return None
+            else:
+                blocks = _child_blocks(stmt)
+                if blocks:
+                    names, imported = self._names([stmt])
+                    if imported:
+                        self.flags.add("unsupported:import_binding_control_flow")
+                    uncertain = dict(env)
+                    for name in imported:
+                        uncertain[name] = frozenset({_UNBOUND_IMPORT})
+                    for block in blocks:
+                        self._walk(block.body if isinstance(block, ast.match_case) else block, uncertain)
+                    for name in names:
+                        env[name] = frozenset({_UNBOUND_IMPORT if name in imported else _NON_IMPORT})
+                else:
+                    for node in self._nodes(stmt):
+                        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                            env[node.id] = frozenset({_NON_IMPORT})
+        return env
+
+    def resolve(self, node, name):
+        return self.at.get(id(node), self.module).get(name, frozenset({_NON_IMPORT}))
+
+
 class Analyzer:
     def __init__(self, module: ast.Module, func: ast.FunctionDef, sink_stmt: ast.stmt):
         self.module, self.func, self.sink_stmt = module, func, sink_stmt
@@ -169,7 +310,8 @@ class Analyzer:
         self.loop_exits: list[list] = []
         self.raise_points: list[list] = []   # per enclosing try: states from which the body may raise
         self.cur_stmt = None
-        self.imports = self._module_imports()
+        self.import_bindings = _ImportBindings(module, func)
+        self.flags.update(self.import_bindings.flags)
         self.local_funcs = {n.name for n in ast.walk(func) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
                             and n is not func}
         self.module_funcs = {n.name for n in ast.walk(module) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -181,17 +323,6 @@ class Analyzer:
         self._number(func.body)
 
     # --- bookkeeping
-    def _module_imports(self) -> dict[str, str]:
-        names = {}
-        for n in ast.walk(self.module):
-            if isinstance(n, ast.Import):
-                for a in n.names:
-                    names[a.asname or a.name.split(".")[0]] = a.asname and a.name or a.name.split(".")[0]
-            elif isinstance(n, ast.ImportFrom) and n.module:
-                for a in n.names:
-                    names[a.asname or a.name] = f"{n.module}.{a.name}"
-        return names
-
     def _number(self, body):
         for s in body:
             sid = f"s{len(self.ids) + 1}"
@@ -212,15 +343,28 @@ class Analyzer:
         return self.ids[id(node)]
 
     def dotted(self, expr) -> str | None:
-        """Qualified name of a Name/Attribute chain, resolving module imports (local names win)."""
+        """Resolve at this expression's lexical position, retaining possible source aliases."""
         parts = []
         while isinstance(expr, ast.Attribute):
             parts.append(expr.attr)
             expr = expr.value
         if not isinstance(expr, ast.Name):
             return None
-        base = self.local_imports.get(expr.id) or self.imports.get(expr.id) or expr.id
-        return ".".join([base, *reversed(parts)])
+        if isinstance(expr.ctx, (ast.Store, ast.Del)):
+            return ".".join([expr.id, *reversed(parts)])
+        bindings = self.import_bindings.resolve(expr, expr.id)
+        qualified = {".".join([base if base != _NON_IMPORT else expr.id, *reversed(parts)])
+                     for base in bindings if base != _UNBOUND_IMPORT}
+        if len(bindings) != 1 or _UNBOUND_IMPORT in bindings:
+            captured = expr.id in self.import_bindings.enclosing_names and expr.id not in self.import_bindings.local_names
+            if expr.id not in self.import_bindings.local_imports | self.import_bindings.module_import_names and not captured:
+                return ".".join([expr.id, *reversed(parts)])
+            self.flags.add("unsupported:enclosing_function_binding" if captured else "unsupported:ambiguous_import_binding")
+            # A possible declared source must not become trusted because another
+            # branch imports a non-source under the same name.
+            return next((q for q in sorted(qualified) if q == "flask.request" or
+                         q.startswith("flask.request.") or q in SOURCE_FUNCS), None)
+        return next(iter(qualified))
 
     def trusted_name(self, expr) -> str | None:
         """dotted(), but None when the base name may be rebound in this module or function. Used wherever a
@@ -231,14 +375,18 @@ class Analyzer:
             base = base.value
         # A local import can override a module binding, but cannot certify a name
         # that is also rebound inside the function (including after that import).
-        if not isinstance(base, ast.Name) or base.id in self.local_bindings or \
-                (base.id in self.shadowed and base.id not in self.local_imports):
+        if not isinstance(base, ast.Name):
+            return None
+        bindings = self.import_bindings.resolve(base, base.id)
+        local_import = base.id in self.import_bindings.local_imports and \
+            len(bindings) == 1 and not bindings & {_UNBOUND_IMPORT, _NON_IMPORT}
+        if len(bindings) != 1 or _UNBOUND_IMPORT in bindings or base.id in self.local_bindings or \
+                (base.id in self.shadowed and not local_import):
             return None
         return self.dotted(expr)
 
     # --- entry
     def run(self):
-        self.local_imports: dict[str, str] = {}
         state: dict[str, Var] = {}
         params = self.func.args
         for a in params.posonlyargs + params.args + params.kwonlyargs + [x for x in (params.vararg, params.kwarg) if x]:
@@ -310,11 +458,6 @@ class Analyzer:
                 return None  # abort()/exit() never return
             return state
         if isinstance(s, (ast.Import, ast.ImportFrom)):
-            for a in s.names:
-                if isinstance(s, ast.Import):
-                    self.local_imports[a.asname or a.name.split(".")[0]] = a.asname and a.name or a.name.split(".")[0]
-                elif s.module:
-                    self.local_imports[a.asname or a.name] = f"{s.module}.{a.name}"
             return state
         if isinstance(s, (ast.Pass, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             return state
@@ -765,7 +908,9 @@ def _local_names(func) -> set:
     params = func.args
     return {a.arg for a in params.posonlyargs + params.args + params.kwonlyargs} | \
         {a.arg for a in (params.vararg, params.kwarg) if a} | \
-        {n.id for n in ast.walk(func) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        {n.id for n in ast.walk(func) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | \
+        {n.name for n in ast.walk(func) if isinstance(n, (ast.ClassDef, ast.ExceptHandler)) and n.name} | \
+        set().union(*(_captures(n) for n in ast.walk(func) if isinstance(n, ast.pattern)))
 
 
 def _captures(pattern) -> set:

@@ -17,9 +17,9 @@ FROZEN_PATHS = ["baseline/rules", "configs", "data/owasp_split.csv", "data/diagn
                 "src/neurosym/evidence.py", "src/neurosym/refine.py", "src/neurosym/triage.py",
                 "src/neurosym/prompts", "src/neurosym/baseline.py", "src/neurosym/scoring.py",
                 "src/neurosym/pipeline.py", "src/neurosym/llm.py", "src/neurosym/owasp.py"]
-# Post-review correctness corrections (docs/decisions.md, D-R1 through D-R3): runs named corr-* are checked
+# Post-review correctness corrections (docs/decisions.md, D-R1 through D-R4): runs named corr-* are checked
 # against the latest correction tag. Existing run manifests preserve their original correction version.
-CORRECTION_TAG = "review-correction-3"
+CORRECTION_TAG = "review-correction-4"
 
 
 @dataclass(frozen=True)

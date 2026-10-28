@@ -1,0 +1,672 @@
+{
+  "reference": "review-correction-3",
+  "reference_commit": "79cb386ed278a1cd40db18c005cf320b013b986e",
+  "current_source_sha256": {
+    "src/neurosym/evidence.py": "00f2e55a1cadd3106dcff67c4d20dea101648c0706bc2f4b012a5007ee6c5422",
+    "src/neurosym/refine.py": "f186a1d0d5f14432d4a962d6ac722e6b166fdd926d7706d914da8a6f1707b915",
+    "src/neurosym/triage.py": "a03c66e3f3035e3dcdfd3e0d7c208607bbdb718f6e91c027c6ce9f699d0b727b"
+  },
+  "unique_alert_locations": 173,
+  "runs": [
+    {
+      "run": "corr-r2-test-diag-q9b",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-r2-test-diag-qcn",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-r2-test-owasp-q9b",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-r2-test-owasp-qcn",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-rw-fixed",
+      "alert_slots": 8,
+      "unsupported": 0,
+      "records_changed": 4,
+      "E_prompts_changed": 4,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 4,
+      "changes": [
+        {
+          "alert_id": "cfdd4a6ac9a26061",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "5a04acdb558ae1d3",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "40820fdbfedd6d0e",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "74d41151db5a3825",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        }
+      ]
+    },
+    {
+      "run": "corr-rw-vulnerable",
+      "alert_slots": 8,
+      "unsupported": 0,
+      "records_changed": 4,
+      "E_prompts_changed": 4,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 4,
+      "changes": [
+        {
+          "alert_id": "9321a7d20063515b",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "afe918a6b2a697ec",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "75352bc13bdc87ed",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "443ac6cc847354b1",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        }
+      ]
+    },
+    {
+      "run": "corr-test-diag-q9b",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-test-diag-qcn",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-test-owasp-q9b",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "corr-test-owasp-qcn",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "dev-final-diag",
+      "alert_slots": 22,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "dev-final-owasp",
+      "alert_slots": 25,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "dev-offline-D",
+      "alert_slots": 25,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 25,
+      "changes": []
+    },
+    {
+      "run": "dev-p2",
+      "alert_slots": 25,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "dev-smoke",
+      "alert_slots": 25,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 25,
+      "changes": []
+    },
+    {
+      "run": "rw-fixed",
+      "alert_slots": 8,
+      "unsupported": 0,
+      "records_changed": 4,
+      "E_prompts_changed": 4,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 8,
+      "changes": [
+        {
+          "alert_id": "cfdd4a6ac9a26061",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "5a04acdb558ae1d3",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "40820fdbfedd6d0e",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "74d41151db5a3825",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        }
+      ]
+    },
+    {
+      "run": "rw-vulnerable",
+      "alert_slots": 8,
+      "unsupported": 0,
+      "records_changed": 4,
+      "E_prompts_changed": 4,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 8,
+      "changes": [
+        {
+          "alert_id": "9321a7d20063515b",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "afe918a6b2a697ec",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "75352bc13bdc87ed",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        },
+        {
+          "alert_id": "443ac6cc847354b1",
+          "unit": "benbusby/whoogle-search@3a2e0b262e:app/routes.py",
+          "record_changed": true,
+          "E_prompt_changed": true,
+          "D_before": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "D_after": {
+            "decision": "retain",
+            "recognizer": null
+          },
+          "EC_before": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          },
+          "EC_after": {
+            "suppress": false,
+            "check": "not_applicable",
+            "category": null,
+            "reason": "model decision retain"
+          }
+        }
+      ]
+    },
+    {
+      "run": "test-diag-q9b",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "test-diag-qcn",
+      "alert_slots": 42,
+      "unsupported": 1,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "test-owasp-q9b",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    },
+    {
+      "run": "test-owasp-qcn",
+      "alert_slots": 68,
+      "unsupported": 0,
+      "records_changed": 0,
+      "E_prompts_changed": 0,
+      "D_changed": 0,
+      "EC_checks_changed": 0,
+      "archive_records_different": 0,
+      "changes": []
+    }
+  ],
+  "totals": {
+    "alert_slots": 814,
+    "unsupported": 6,
+    "records_changed": 16,
+    "E_prompts_changed": 16,
+    "D_changed": 0,
+    "EC_checks_changed": 0,
+    "archive_records_different": 74
+  }
+}
