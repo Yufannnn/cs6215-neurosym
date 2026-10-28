@@ -5,6 +5,8 @@ complete evidence and arm D suppressed the warning; the corrected extractor must
 are the reviewer's witnesses; the rest are holes of the same kind found while fixing them. The safe
 programs check that the fixes did not remove the recognizers' intended precision.
 """
+import posixpath
+
 import pytest
 
 from neurosym.refine import deterministic, gate
@@ -254,6 +256,12 @@ def test_gate_is_a_dependency_filter_not_value_identity(tmp_path):
     """Documents the EC limitation (review finding 4): a guard on an ancestor of the sink value passes the
     structural check even though a later transformation breaks confinement. Such a suppression is accepted
     only as semantic_judgment_remaining, never as a matched trusted contract, and D keeps the warning."""
+    root = "/srv/app/files"
+    target = posixpath.abspath(posixpath.join(root, "child"))
+    assert target.startswith(root + "/")
+    consumed = posixpath.normpath(target + "/../../secret.txt")
+    assert consumed == "/srv/app/secret.txt"
+    assert posixpath.commonpath([root, consumed]) != root
     r = record_for(tmp_path, """
 def handler():
     target = os.path.abspath(os.path.join(ROOT, request.args['f']))

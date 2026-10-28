@@ -176,7 +176,8 @@ class Analyzer:
                              and n is not func} - self.local_funcs
         self.mutated_globals = _mutated_nonlocals(module)
         # names that something other than an import may bind: their meaning is not the imported one
-        self.shadowed = _module_bindings(module) | self.local_funcs | self.module_funcs | _local_names(func)
+        self.local_bindings = self.local_funcs | _local_names(func)
+        self.shadowed = _module_bindings(module) | self.module_funcs | self.local_bindings
         self._number(func.body)
 
     # --- bookkeeping
@@ -228,7 +229,10 @@ class Analyzer:
         base = expr
         while isinstance(base, ast.Attribute):
             base = base.value
-        if not isinstance(base, ast.Name) or (base.id in self.shadowed and base.id not in self.local_imports):
+        # A local import can override a module binding, but cannot certify a name
+        # that is also rebound inside the function (including after that import).
+        if not isinstance(base, ast.Name) or base.id in self.local_bindings or \
+                (base.id in self.shadowed and base.id not in self.local_imports):
             return None
         return self.dotted(expr)
 

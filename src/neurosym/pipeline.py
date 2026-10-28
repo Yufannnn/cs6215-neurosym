@@ -17,9 +17,9 @@ FROZEN_PATHS = ["baseline/rules", "configs", "data/owasp_split.csv", "data/diagn
                 "src/neurosym/evidence.py", "src/neurosym/refine.py", "src/neurosym/triage.py",
                 "src/neurosym/prompts", "src/neurosym/baseline.py", "src/neurosym/scoring.py",
                 "src/neurosym/pipeline.py", "src/neurosym/llm.py", "src/neurosym/owasp.py"]
-# Post-review correctness corrections (docs/decisions.md, D-R1 and D-R2): runs named corr-* are checked against
-# the latest correction tag. The corr-* runs archived before D-R2 were made at review-correction-1.
-CORRECTION_TAG = "review-correction-2"
+# Post-review correctness corrections (docs/decisions.md, D-R1 through D-R3): runs named corr-* are checked
+# against the latest correction tag. Existing run manifests preserve their original correction version.
+CORRECTION_TAG = "review-correction-3"
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ def git_state() -> dict:
 
 def require_frozen(tag: str = "protocol-freeze") -> None:
     """Test data may only be evaluated by the frozen protocol, policy, prompts and code (or, for corr-* runs,
-    by the post-review correction, which changes only the extractor)."""
+    by a versioned post-review correctness correction)."""
     g = git_state()
     if not subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"], cwd=ROOT,
                           capture_output=True).stdout.strip():

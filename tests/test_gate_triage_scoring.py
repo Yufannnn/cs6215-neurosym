@@ -1,5 +1,6 @@
 """EC gate, model-output validation, scoring identities and leakage controls."""
 import json
+import os
 
 import pytest
 
@@ -170,6 +171,10 @@ def test_diagnostic_families_disjoint_and_labels_validated():
     assert sum(r["split"] == "dev" for r in rows) == 24 and sum(r["split"] == "test" for r in rows) == 48
 
 
+@pytest.mark.skipif(
+    os.name != "posix",
+    reason="Diagnostic handlers execute native os.path/pathlib operations under the POSIX threat model; run this label-evidence check on Linux/macOS or WSL.",
+)
 def test_diagnostic_label_evidence():
     """Vulnerable fixtures have an execution witness; safe ones completed runs without one and have a static
     justification (absence of a witness alone is not a proof)."""
