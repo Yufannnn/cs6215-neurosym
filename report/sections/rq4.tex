@@ -11,4 +11,4 @@ Semgrep and evidence extraction take under 2\,s per corpus. LLM calls dominate r
 
 Request counts include schema repairs, needed six times across the four held-out runs. For example, 68 OWASP warnings produce 136 L/E triage jobs and 137 requests in a run with one repair. Separately, burst limits and transport failures cause 171 logged transport retries. These repeat the request after a transport error; schema repair is the answer-dependent retry.
 
-Including development and both corrections, the project uses 874 uncached requests and 2.0M tokens against planned caps of 1{,}500 requests and 12M tokens. SoCLaaS is free for SoC users and sets no quota; we report usage to make the experiment's compute budget explicit.
+Including development and the recorded correction runs, the project uses 874 uncached requests and 2.0M tokens against planned caps of 1{,}500 requests and 12M tokens. SoCLaaS is free for SoC users and sets no quota; we report usage to make the experiment's compute budget explicit.

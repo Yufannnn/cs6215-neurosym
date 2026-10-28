@@ -65,9 +65,15 @@ The default command prints its findings without writing. Add `--write` to reprod
 
 Semgrep 1.182.1 and the OWASP checkout are required for the complete suite. The diagnostic execution test requires POSIX and is explicitly skipped on Windows; all its assertions remain active on Linux/macOS. A skipped test is not an executed pass.
 
-End-to-end offline replay additionally requires a copy of `results/llm_cache/`, shared separately. This private cache is not committed. Copy it into that path without changing filenames; no API key is needed. Original replies are also published in `results/runs/<run>/decisions_L.jsonl` and `decisions_E.jsonl`, supporting Mode 1 directly. Real-world replay additionally needs the 16 corrected E responses from the first review; these are absent from the currently shared cache. The examples below cover the four held-out benchmark/model runs.
+Reconstruct the offline cache directly from published call records; no private cache or API key is needed:
 
-The current `--correction` route checks source against `review-correction-3`. Existing runs are protected from overwriting. These names are fresh in the released archive; change `local` if repeating a replay in the same checkout:
+```bash
+.venv/bin/python scripts/restore_public_cache.py
+```
+
+The utility reads `calls` in `results/runs/*/decisions_*.jsonl`, including schema-repair calls and corrected real-world replies. On a fresh checkout it reconstructs 689 response entries from 1,593 published call records. It restores exactly the content and response metadata consumed by the offline client, marks their reconstructed origin, and leaves unarchived request payloads and API envelope fields absent. Malformed keys and conflicting responses are rejected before writing; matching existing entries are preserved. `--output PATH` selects another directory for inspection, but the existing replay client reads `results/llm_cache/`. Use the restored entries with `--offline`.
+
+The current `--correction` route checks source against `review-correction-4`. Existing runs are protected from overwriting. These names are fresh in the released archive; change `local` if repeating a replay in the same checkout:
 
 ```bash
 .venv/bin/python -m neurosym.cli run --correction --offline --subjects diag:test --name corr-local-diag-qcn --model qwen3-coder-next
@@ -76,9 +82,27 @@ The current `--correction` route checks source against `review-correction-3`. Ex
 .venv/bin/python -m neurosym.cli run --correction --offline --subjects owasp:test --name corr-local-owasp-q9b --model qwen3.5:9b
 ```
 
-`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare `scores.json` and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. `docs/release_verification.json` records the release comparisons.
+`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare benchmark scores and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. `docs/release_verification.json` records the current release comparisons. The earlier R3 verification is retained in `docs/release_verification_r3.json`.
 
-The correction audit separately compares extracted evidence and deterministic/gate verdicts with the preceding correction. Its command and output accompany `results/corrections/review_correction_3.json`; it uses archived replies and makes no model calls.
+**Real-world replay is versioned separately.** R4 changes the extracted Whoogle evidence because module-level wildcard imports now make the analysis incomplete. Its historical E responses do not answer those changed prompts. R4's Whoogle E results have not been regenerated. The published real-world results and the verified public-cache replay use the preceding corrected implementation, `review-correction-3`, whose real-world inputs match the archived corrected responses. To replay them, create a separate worktree and virtual environment at that tag, then use the restoration utility from the current checkout to populate its cache:
+
+```bash
+git worktree add ../neurosym-r3 review-correction-3
+.venv/bin/python scripts/restore_public_cache.py --runs ../neurosym-r3/results/runs --output ../neurosym-r3/results/llm_cache
+.venv/bin/python -m venv ../neurosym-r3/.venv
+../neurosym-r3/.venv/bin/python -m pip install -c constraints-linux-py312.txt openai==3.37.0 pytest==9.1.1 semgrep==1.182.1 -e ../neurosym-r3
+```
+
+The installation command targets the R3 package explicitly. On Windows, substitute the Windows constraints file and `Scripts/python -X utf8` paths. From the R3 worktree run:
+
+```bash
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects realworld:vulnerable --name corr-local-rw-vulnerable --model qwen3-coder-next
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects realworld:fixed --name corr-local-rw-fixed --model qwen3-coder-next
+```
+
+Compare these runs with `corr-rw-vulnerable` and `corr-rw-fixed`. Do not copy archived E decisions onto R4's changed Whoogle prompts. Current R4 real-world generation requires new SoCLaaS calls when access is available.
+
+The correction audit separately compares extracted evidence and deterministic/gate verdicts with the preceding correction. Its command and output accompany `results/corrections/review_correction_4.json`; it uses archived replies and makes no model calls.
 
 ## Mode 3: new SoCLaaS generations
 

@@ -38,7 +38,7 @@ Scores use official labels. Excluding the eight ambiguous cases raises D and E's
 
 With both models, E makes exactly the same OWASP decisions as D. Plain triage with the primary model removes 11 false positives and wrongly dismisses one real vulnerability.
 
-On the held-out diagnostic pairs, which include non-standard guards, D removes 13 of 19 false positives and retains all 23 detected vulnerabilities. With the primary model, L removes 15 false positives and loses seven vulnerabilities. E and EC remove the same 15 and lose two.
+On the held-out diagnostic pairs, which include non-standard guards, D removes 13 of 19 false positives and retains all 23 detected vulnerabilities. With the primary model, L removes 15 false positives and loses seven vulnerabilities. E and EC also remove 15 false positives and lose two.
 
 \paragraph{Uncertainty.}
 Paired bootstrap differences on the diagnostic pairs show fewer wrongful suppressions with evidence: E$-$L is $-5$ [$-10$, $-1$] for \texttt{qwen3-coder-next} and $-8$ [$-14$, $-3$] for \texttt{qwen3.5:9b}. On OWASP, all paired-difference intervals include zero; D's FP-removal interval spans [0.00, 0.67]. Diagnostic intervals describe variation within our 12 constructed held-out families. A retention interval of [1.00, 1.00] reflects zero observed losses and gives no bound on future loss. Per-cell intervals accompany the artifact tables.
