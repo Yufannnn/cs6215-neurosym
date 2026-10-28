@@ -20,22 +20,29 @@ On 134 held-out OWASP cases, deterministic filtering and evidence-guided LLM tri
 
 On 24 author-constructed diagnostic pairs, the evidence-guided prompting configuration reduced the primary model's wrongful dismissals from seven to two at equal false-positive removal (15/19). Deterministic filtering removed 13/19 with zero observed losses: E's two additional removals cost two detected vulnerabilities. The evidence gate caught zero wrongful dismissals and rejected correct dismissals on OWASP. The report also covers a smaller model, fresh generations and a small real-world case study.
 
-The [literature positioning record](docs/related_work_positioning.md) documents the overlap with Semgrep-assisted triage, ZeroFalse and CPG-grounded validation, and the questions isolated by this component comparison.
+The [case-level analysis](docs/failure_analysis.md) identifies the decisions behind these totals. Four of E's five recovered diagnostic vulnerabilities come from valid model replies; one comes from a missing-evidence fallback. The [technical contract](docs/technical_contract.md) specifies the extractor, deterministic recognizers and gate. The [literature positioning record](docs/related_work_positioning.md) documents the closest prior work.
 
 ## Check the saved results
 
-Use Python 3.11 or newer. These commands install the package and regenerate the tables from archived runs:
+Use Python 3.12 (verified with 3.12.10). From a checkout of this repository with its tags, the Windows commands below install pinned tools, fetch the required OWASP labels and regenerate tables from archived runs:
 
 ```powershell
 python -m venv .venv
-.venv/Scripts/python -m pip install -e .
-.venv/Scripts/python -m neurosym.cli tables
-.venv/Scripts/python scripts/realworld_eval.py
+.venv/Scripts/python -m pip install -c constraints-windows-py312.txt -r requirements-reproduce.txt
+git -c core.autocrlf=false clone https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
+git -C data/downloads/BenchmarkPython checkout f1291485808b66e20ddb6b01b10dc71b3df8c8ba
+.venv/Scripts/python -X utf8 -m neurosym.cli tables
+.venv/Scripts/python -X utf8 scripts/realworld_eval.py
+git diff --exit-code -- report/tables results/tables
 ```
 
-On macOS/Linux, use `.venv/bin/python` in place of `.venv/Scripts/python`. This audit reads the stored responses and decisions directly and needs no API access or Semgrep installation.
+If OWASP is already downloaded, verify the pinned revision instead of cloning it again. Linux instructions use `.venv/bin/python` and `constraints-linux-py312.txt`; macOS uses the direct tool pins without the platform-specific constraints. See the [reproduction guide](docs/reproducing.md). The saved-result audit reads archived responses and decisions and needs no API or response cache. OWASP's pinned label CSV is required even in this mode. UTF-8 mode avoids Windows code-page errors while writing tables.
 
-For end-to-end runs, install Semgrep 1.182.1 and fetch the pinned subjects. LLM experiments use NUS SoCLaaS through the NUS network or VPN; put `SOCLAAS_API_KEY` in a local `.env` using `.env.example` as the template. The [reproduction guide](docs/reproducing.md) contains dependency installation, pinned download commands, offline replay, fresh runs, model settings and platform notes.
+For end-to-end replay, the pinned tools include Semgrep 1.182.1; the archived response cache is shared separately. Fresh LLM experiments use NUS SoCLaaS through the NUS network or VPN; put `SOCLAAS_API_KEY` in a local `.env` using `.env.example` as the template. The reproduction guide separates archived-score auditing, cached replay, fresh calls and report compilation.
+
+## Verified release checks
+
+The isolated-checkout audit ran **108 passing tests on Linux**, and **107 passing tests plus one explicit POSIX-only skip on Windows**. Four Linux benchmark/model replays ran with networking disabled: all **880 refinement decisions** and all scores matched the original archive, with **444 cached requests and zero uncached calls**. Score tables regenerated without differences on both platforms. [The verification manifest](docs/release_verification.json) records the environment, commands, source hashes and limitations.
 
 ## Files
 
@@ -50,11 +57,12 @@ For end-to-end runs, install Semgrep 1.182.1 and fetch the pinned subjects. LLM 
 | `src/neurosym/scoring.py`, `tables.py`, `stability.py`, `realworld.py` | Scoring, tables, stability and real-world evaluation |
 | `data/owasp_split.csv`, `data/diagnostics/`, `data/realworld/` | Frozen subjects, labels, diagnostic generator and validation |
 | `results/runs/`, `results/llm_calls.jsonl`, `results/stability_responses.jsonl` | Raw alerts, evidence, model replies, decisions and logs |
-| `results/tables/`, `report/tables/` | Generated experimental tables; `report/tables/positioning.tex` is the manually authored literature comparison |
+| `results/tables/`, `report/tables/` | Generated experimental tables; manually authored literature and failure-taxonomy tables |
+| `results/analysis/post_review_2026_10_28/` | Case-level audit, input hashes and reconstructed real-world source diffs |
 | `tests/` | Offline regression tests, including review counterexamples |
 | `configs/models.json`, `scripts/` | Model settings and evaluation utilities |
 | `report/` | ACM report source; build with `latexmk -pdf main.tex` inside this directory |
 
-The [protocol](docs/protocol.md) records the evaluation design. The [decision log](docs/decisions.md) records development attempts and corrections. Two post-experiment reviews found extractor errors, leading to the `review-correction-1` and `review-correction-2` tags. Corrected offline runs reproduce every held-out decision and score. Detailed review responses are in [`docs/review/`](docs/review/).
+The [protocol](docs/protocol.md) preserves the historical evaluation design. Its initial same-value gate description and pair-level bootstrap wording were superseded by dependency checking and semantic-family resampling; the [technical contract](docs/technical_contract.md) and [decision log](docs/decisions.md) identify the implemented behavior. Three versioned correctness corrections are tagged `review-correction-1`, `review-correction-2` and `review-correction-3`. R3 fixes trust in locally imported names that are later rebound. Comparing R3 with R2 changes none of the 814 archived alert-slot records or decisions. Detailed reviews and responses are in [`docs/review/`](docs/review/).
 
 Third-party subjects are fetched from their original repositories at pinned revisions. Licence and download details are in the reproduction guide.

@@ -20,6 +20,9 @@ The pre-test freeze covers the Semgrep rule, split, diagnostic manifest, p2 prom
 
 Since $R\subseteq A$, end-to-end recall equals baseline recall multiplied by TP retention. Complete retention in a sample therefore preserves the baseline's misses.
 
+\paragraph{Comparisons and questions.}
+RQ1 compares all five configurations, using S-to-D to establish what deterministic refinement resolves. RQ2 examines the L-to-E prompting bundle, E-to-D disagreements and the isolated E-to-EC gate. RQ3 traces those differences to source code, labels and saved rationales. RQ4 checks the resulting decisions across fresh generations and the smaller model, alongside their cost.
+
 \begin{table*}[!t]
 \caption{Held-out results at unit level.}
 \label{tab:main}
@@ -43,7 +46,9 @@ Paired bootstrap differences on the diagnostic pairs show fewer wrongful suppres
 \subsection{RQ2: Do evidence and the gate help?}
 
 \paragraph{Evidence versus ordinary prompting.}
-Evidence-guided triage reduces the primary model's wrongful suppressions from seven to two on the diagnostic pairs at equal FP removal. L's failures include decode-after-check, prefix confusion, a logging guard and a reachable \texttt{match} default. Its rationales trust nearby checks or reassuring names; the extracted facts identify the value consumed at the sink. E changes three things together: representation, explicit obligations and supplied analysis conclusions. The measured effect belongs to that combined design. Retention also includes conservative fallbacks: one E case lacks an evidence record, and one L reply is invalid.
+Evidence-guided triage reduces the primary model's wrongful suppressions from seven to two on the diagnostic pairs at equal FP removal. L's failures include decode-after-check, prefix confusion, a logging guard and a reachable \texttt{match} default. Its rationales trust nearby checks or reassuring names; the extracted facts identify the value consumed at the sink. E changes three things together: representation, explicit obligations and supplied analysis conclusions. The measured effect belongs to that combined design. Retention also includes conservative fallbacks: one vulnerable E case lacks an evidence record. L has three invalid replies, retaining one vulnerable and two safe programs.
+
+The five recovered vulnerabilities comprise four valid E judgments and the missing-evidence fallback, \texttt{checked\_vs\_original2}. Equal aggregate FP removal also hides different decisions: E correctly suppresses the two safe \texttt{unreachable\_flow} programs whose L replies are invalid, but retains \texttt{absolute\_join2} and \texttt{alternate\_branch1}, which L suppresses correctly. This nine-case change separates reasoning improvements, response failures and conservative fallback behaviour.
 
 \paragraph{Increment over deterministic refinement.}
 D retains every detected vulnerability on both corpora. On OWASP, E matches its 12 false-positive removals with each model. On the pairs, primary-model E removes two more false positives than D and discards two real vulnerabilities. This is the practical trade-off behind its higher removal rate.
@@ -53,14 +58,14 @@ The gate rejects zero wrongful suppressions on held-out data. On OWASP it reject
 
 On the diagnostic pairs EC accepts four suppressions beyond D, all marked \texttt{semantic\_judgment\_remaining}. Two correctly accept canonicalization followed by a check and \texttt{basename} combined with rejection of \texttt{..}. Two wrongly accept a bare \texttt{startswith(ROOT)} check and containment that an attacker can disable through another parameter. For example, a prefix check against \texttt{'/srv/files'} accepts \texttt{'/srv/files2/x'}, which names a sibling directory. Both wrong guards pass dominance and dependency checks while failing to confine the path. EC therefore preserves E's vulnerability losses. On OWASP it reduces E's 12 false-positive removals to 11 for the primary model and seven for the smaller model.
 
-\begin{table}[t]
+\begin{table*}[!t]
 \caption{E's suppressions under the EC gate.}
 \label{tab:gate}
-\resizebox{\columnwidth}{!}{\input{tables/gate}}
-\end{table}
+\centering\small\input{tables/gate}
+\end{table*}
 
 \subsection{RQ3: Patterns}
-A pair is solved when both members are classified correctly. D, E and EC each solve 17 of 24 pairs; L solves 13 (Table~\ref{tab:pairs}). Their successes differ by family. Table~\ref{tab:cases} shows representative decisions.
+A pair is solved when both members are classified correctly. D, E and EC each solve 17 of 24 pairs; L solves 13 (Table~\ref{tab:pairs}). Their successes differ by family. Table~\ref{tab:cases} groups representative decisions by the component responsible. The archived case audit records source lines, verdicts, gate reasons and input hashes, and independently checks TP/FP/FN counts against saved scores. It is a retrospective explanation of the existing runs.
 
 D handles overwrites, unreachable flows, recognized \texttt{realpath} and \texttt{abspath} containment, checks on the wrong value and logging-only guards. Its unresolved safe members use block-lists, \texttt{basename}, \texttt{normpath} containment or multiple reaching definitions. E and EC recover the \texttt{normpath} and \texttt{basename}-with-rejection pairs. They also lose the prefix-confusion and attacker-switchable-guard pairs that D gets right.
 
@@ -69,24 +74,14 @@ Two pairs fail across all configurations. The first named-sanitizer pair require
 \begin{table}[t]
 \caption{Held-out diagnostic pair accuracy and wrongful suppressions.}
 \label{tab:pairs}
-\resizebox{\columnwidth}{!}{\input{tables/diagnostic_pairs}}
+\footnotesize\setlength{\tabcolsep}{2.5pt}\input{tables/diagnostic_pairs}
 \end{table}
 
 \begin{table*}[!t]
-\caption{Representative cases with the primary model, where k means kept and s suppressed.}
+\caption{Failure taxonomy grounded in archived primary-model decisions. Diagnostic names identify the indicated safe or vulnerable member.}
 \label{tab:cases}
 \small
-\begin{tabular}{lcccccl}
-\toprule
-Case (truth) & D & L & E & EC & Gate & What happened \\
-\midrule
-checked\_vs\_original1 (vuln) & k & s & k & k & -- & L trusts the check on \texttt{candidate}, E sees \texttt{open} use the decoded \texttt{name} \\
-unreachable\_flow2 (vuln) & k & s & k & k & -- & L calls the reachable \texttt{match} default rare \\
-canonicalize\_only2 (safe) & k & s & s & s & semantic & \texttt{normpath} with \texttt{startswith(ROOT+sep)}, correct beyond D \\
-prefix\_confusion1 (vuln) & k & s & s & s & semantic & \texttt{startswith(ROOT)} wrongly accepted as containment \\
-OWASP 00091 (safe) & s & s & s & k & rejected & E labels a constant value as guarded \\
-\bottomrule
-\end{tabular}
+\input{tables/failure_taxonomy}
 \end{table*}
 
 \paragraph{Real-world case study.}
@@ -94,14 +89,16 @@ We mapped warnings to fix diffs after the runs, with configuration decisions hid
 
 At fixed revisions, Semgrep still reports five defect-site warnings involving an unmodelled allow-list regex or validator. D, E and EC retain all five; L retains one. These sites receive a neutral label. In particular, whoogle's allow-list accepts \texttt{..} and reaches the configuration directory's parent. Opening that directory fails, leaving residual path escape with no demonstrated file read. The case study provides individual examples of baseline coverage and filtering behaviour.
 
+The source-level fixes also test whether the diagnostic mechanisms arise externally. In mlflow \texttt{5044878da0}, a discarded call to \texttt{validate\_path\_is\_safe(path)} becomes an assignment of its returned value to \texttt{path}. This is a checked-versus-consumed-value distinction in real code. It supports the relevance of tracking the consumed value; local exploitability remains unresolved. The missed opendiamond and mlflow targets independently illustrate source-policy and interprocedural limits. Auditing all six fix diffs and all 16 archived warnings supports these bounded observations. We retain the existing cases and labels; no additional experiment is needed for these claims.
+
 \subsection{RQ4: Stability, model size and cost}
 \input{sections/rq4}
 
-\begin{table}[t]
+\begin{table*}[!t]
 \caption{LLM resources per held-out run.}
 \label{tab:resources}
-\resizebox{\columnwidth}{!}{\input{tables/resources}}
-\end{table}
+\centering\small\input{tables/resources}
+\end{table*}
 
 \subsection{Post-hoc extension}
 After inspecting EC's two wrongful suppressions, we added two checks in an exploratory variant, \textbf{EC+}. It rejects containment-shaped guards that fail D's recognizer and guards whose truth depends on other attacker input. Replaying archived E responses gives TP retention 1.000 and FP removal 0.737 on the diagnostic test programs, compared with EC's 0.913 and 0.789. OWASP test decisions stay the same. On OWASP development data, EC+ loses three correct suppressions whose rationales cite unsafe prefix guards for constant values. These are post-hoc results on already-inspected test programs; fresh evaluation would be needed to assess EC+.

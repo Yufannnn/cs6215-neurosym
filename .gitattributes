@@ -5,3 +5,6 @@
 *.png binary
 *.gz binary
 *.csv -text
+
+# Unified-diff context lines contain a required leading space, even when blank.
+results/analysis/post_review_2026_10_28/realworld_source_diffs.patch whitespace=-blank-at-eol,-blank-at-eof

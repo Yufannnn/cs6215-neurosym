@@ -1,0 +1,20 @@
+% Derived interpretation of archived decisions; see docs/failure_analysis.md.
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.25cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Class & Archived example & Configuration change & Explanation \\
+\midrule
+Baseline coverage & \texttt{container\_alias1} (vulnerable) & S misses; all filters inherit & Taint reaches an alias; the sink reads the original list. \\
+\addlinespace[3pt]
+Deterministic success & 12 OWASP safe cases, including 00091 & D and E suppress & Constant folding excludes attacker data from the consumed value. \\
+\addlinespace[3pt]
+Evidence-guided recovery & \texttt{checked\_vs\_original1} (vulnerable) & L suppresses; E retains & The guard checks a canonical path; the sink consumes a newly decoded path. \\
+\addlinespace[3pt]
+Conservative fallback & \texttt{checked\_vs\_original2} (vulnerable) & L suppresses; E retains & Extraction fails, so E retains without a model judgment. \\
+\addlinespace[3pt]
+Model benefit over D & \texttt{canonicalize\_only2}, \texttt{named\_sanitizer2} (safe) & D retains; E and EC suppress & \texttt{normpath} containment and \texttt{basename} with dot-name rejection exceed D's recognized patterns. \\
+\addlinespace[3pt]
+Model regression; gate passes & \texttt{prefix\_confusion1}, \texttt{alternate\_branch2} (vulnerable) & D retains; E and EC suppress & A bare prefix and an attacker-switchable check satisfy dependency coverage while allowing escape. \\
+\addlinespace[3pt]
+Gate rejection cost & OWASP 00091 (safe) & E suppresses; EC retains & The correct verdict cites a non-dominating guard for a constant value. \\
+\bottomrule
+\end{tabularx}

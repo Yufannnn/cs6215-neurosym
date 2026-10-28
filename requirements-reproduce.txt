@@ -1,0 +1,8 @@
+# Direct tool versions used for the 2026-10-28 release verification.
+# This pins the experiment-facing tools, not all transitive packages.
+# Install from the repository root with Python 3.12:
+#   python -m pip install -r requirements-reproduce.txt
+openai==3.37.0
+pytest==9.1.1
+semgrep==1.182.1
+-e .

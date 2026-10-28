@@ -84,12 +84,37 @@ D requires a complete record and accepts three reasons to suppress a warning: an
 The model receives the threat model, the warning's sink API, argument and line, and the line-numbered enclosing function. It returns JSON with a \texttt{retain}, \texttt{suppress} or \texttt{unknown} decision, one of five reason kinds, supporting lines and a short rationale.
 
 \paragraph{E: evidence triage.}
-E receives the same source and warning, a short fact digest and the full EvidenceRecord. It assesses four questions with statuses and cited IDs: \emph{control}, whether the attacker controls the value; \emph{flow}, whether it reaches the sink argument; \emph{confinement}, whether a check or safe API confines the consumed path; and \emph{coverage}, whether the safety argument holds on every path. Suppression requires refuting control or flow, or establishing both confinement and coverage.
+E receives the same source and warning, a short fact digest and the full EvidenceRecord. It assesses four questions with statuses and cited IDs: \emph{control}, whether the attacker controls the value; \emph{flow}, whether it reaches the sink argument; \emph{confinement}, whether a check or safe API confines the consumed path; and \emph{coverage}, whether the safety argument holds on every path. The prompt instructs the model to suppress only when it refutes control or flow, or establishes both confinement and coverage. Response validation checks the schema and status vocabulary. E's obligation logic is a prompting instruction; EC applies the separate checks below.
 
 \paragraph{EC: the evidence gate.}
 EC checks E's existing responses. Accepting a suppression requires a valid reply, existing cited IDs, a complete record and a matching file hash. A constant or unreachable claim requires an untainted sink value; a safe-API claim requires a matched contract; and a guard claim requires dominance and dependency coverage. Accepted constant or unreachable claims receive the category \texttt{structural\_check\_passed}. Guard claims receive \texttt{trusted\_contract\_matched} when they match D's containment recognizer and \texttt{semantic\_judgment\_remaining} otherwise.
 
 The gate checks \emph{dependency consistency} within the extracted graph. Every tainted flow must pass through a definition read by the guard. This still admits a later transformation such as \texttt{name = target + '/../x'} after a check on \texttt{target}. The model must judge whether the predicate and subsequent transformations preserve confinement. The \texttt{semantic\_judgment\_remaining} category exposes these decisions. EC includes all D recognizers, so its differences from D arise from model judgments about additional guards or from model replies that miss or misjustify a deterministic suppression. The gate's validity also depends on the extractor's facts; the post-review counterexamples below demonstrate that even a record marked complete can contain errors.
+
+\subsection{A contract for structural checking}
+\label{sec:contract}
+The gate's guarantee is relative to the extracted record. Let $G_a$ be the backward definition-dependency graph for alert $a$, $S_a$ the definitions read by its sink, and $O_a$ the recorded taint origins. An origin is tainted and either reads a declared source directly or has no tainted local dependency. Let $R_g$ be the definitions read by a recorded dominating condition $g$. The implemented coverage predicate is
+\begin{equation}
+\begin{split}
+\operatorname{Cover}(g,a) ={}& (R_g\cap\operatorname{Slice}(a)\ne\emptyset)\\
+&\land\neg\operatorname{DirectSource}(a)\\
+&\land\bigl(\operatorname{Reach}_{G_a\setminus R_g}(S_a\setminus R_g)\cap O_a=\emptyset\bigr).
+\end{split}
+\label{eq:cover}
+\end{equation}
+Removing the guarded definitions must cut every recorded path back to a taint origin. The direct-source check rejects a sink expression that reads attacker data outside those definitions. A guarded suppression passes EC when the common validity checks hold, the model asserts confinement, and at least one condition cited for confinement satisfies Equation~\ref{eq:cover}. The gate does not evaluate the guard predicate's security meaning or require the separately reported coverage status to be \texttt{holds}.
+
+For example, consider a normalized \texttt{target} checked against a trusted root, followed by
+\begin{quote}
+\small
+\begin{verbatim}
+name = target + '/../../secret.txt'
+return open(name).read()
+\end{verbatim}
+\end{quote}
+The dependency path from \texttt{name} to the request crosses \texttt{target}, so the structural condition can pass. With root \texttt{/srv/app/files} and target \texttt{/srv/app/files/child}, the prefix check succeeds and the new path resolves to \texttt{/srv/app/secret.txt}. D's containment recognizer checks the consumed definition and retains this warning; EC can accept the model's confinement claim as \texttt{semantic\_judgment\_remaining}. A regression documents this distinction and checks the path escape.
+
+D's suppression contract also depends on record accuracy: completeness together with an unreachable sink, an untainted sink value, or a matched containment pattern permits suppression. The safe-API branch remains inactive. Missing or incomplete evidence forces D and EC to retain; E can still judge incomplete evidence. Completeness requires no recorded unsupported case and no unknown sink value; it remains subject to implementation errors. The artifact's \texttt{docs/technical\_contract.md} maps these conditions to supported constructs, code and regressions.
 
 \subsection{Engineering for a fair comparison}
 L and E see the same function source with budgets of 12k input and 2k output tokens. Benchmark identifiers and category routes are masked. Each warning gets one logical call per LLM configuration and at most one schema-repair retry. Transport failures trigger logged retries with backoff. Cache keys include the prompt version and replicate ID, keeping fresh generations separate from archived responses. The \texttt{protocol-freeze} tag fixes the rule, split, prompts and analyzer before test runs. The pipeline checks those files against the tag and protects existing run directories from overwriting.
@@ -102,3 +127,7 @@ The first prompt, p1, buried facts in evidence JSON. E often ignored them or cho
 Two post-experiment adversarial reviews by GPT Pro found unsafe programs that the extractor marked complete and safe. D would suppress these warnings whenever Semgrep reported the sink. One example used \texttt{commonpath([R, v]) != v}, which checks containment in the wrong direction. Others exposed errors in loop exits, exception handling, container aliases, short-circuit expressions, dictionary updates and shadowed API names. The fixes produced 34 unsafe regression programs and 10 safe controls. The second-round unsafe programs also have execution witnesses showing a path outside the root.
 
 The corrections are tagged \texttt{review-correction-1} and \texttt{review-correction-2}. Re-extraction preserved all 218 evidence records across 220 held-out alert slots; one unsupported warning lacks a record in each model's run. Offline replays reproduced every held-out decision and score. The first correction changed 16 real-world records. D retained all 16 warnings, and regenerated E replies preserved their decisions. Full counterexamples and correction logs are in \texttt{docs/review/} and \texttt{docs/decisions.md}. These tests establish the effect of the fixes on the archived results; the extractor's general soundness remains unproven.
+
+A subsequent engineering audit found two further unsafe cases: locally importing \texttt{abspath} or \texttt{abort} and then rebinding it to a function that neither normalizes nor exits. The local import bypassed the shadow check, so D accepted a false containment argument. Correction \texttt{review-correction-3} makes local non-import bindings invalidate this trust. Execution-backed regressions check the two escapes, an adjacent sanitizer case and a genuine-import safe control. Additional tests verify that unsupported constructs force retention even for a constant-looking sink. EC can still accept a wrong semantic verdict for the rebound normalizer; the test records that limitation.
+
+Comparing D-R3 with D-R2 on 814 archived alert slots at 173 source locations changes no extracted record, E prompt, D decision or EC check. Original runs and labels are preserved. All 108 tests pass in a fresh Linux environment with networking disabled; Windows explicitly skips the native-POSIX diagnostic execution check. This verification improves confidence in the implementation on the tested cases and preserves the distinction between corrected code and pre-frozen experimental results.

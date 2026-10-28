@@ -1,70 +1,119 @@
 # Reproducing the CS6215 results
 
-Run commands from the repository root. The shell examples use macOS/Linux venv paths; Windows notes appear below. Return to the [project README](../README.md) for the study overview.
+Run commands from the repository root. The [README](../README.md) introduces the study; [release_checklist.md](release_checklist.md) records submission checks. Release verification, environment details and input hashes are recorded in `release_verification.json`.
 
-## Setup
+## Prerequisites and installation
 
-Requirements: Python ≥ 3.11 (developed on 3.14.0), git, internet for the first fetch. No GPU or Java.
+Use Git and Python 3.12 (verified with 3.12.10). Linux/macOS provide the POSIX filesystem semantics used by the diagnostic execution validator. Windows supports archived-result auditing and pipeline replay; its suite explicitly skips that POSIX execution check. No GPU, Java, API key or LLM access is needed for the saved-result audit.
+
+Clone with LF line endings and include the protocol/correction tags:
 
 ```bash
+git -c core.autocrlf=false clone https://github.com/Yufannnn/cs6215-neurosym.git
+cd cs6215-neurosym
+git fetch --tags
 python3 -m venv .venv
-.venv/bin/pip install -e . semgrep==1.182.1 pytest
-# third-party subjects at the pinned revisions used in the report
-mkdir -p data/downloads && cd data/downloads
-git clone https://github.com/OWASP-Benchmark/BenchmarkPython && git -C BenchmarkPython checkout f1291485808b66e20ddb6b01b10dc71b3df8c8ba
-git clone https://github.com/billquan/PyVul && git -C PyVul checkout 1172bfd1579b4ad2a524549412170d08ca618fb3
-git clone https://github.com/semgrep/semgrep-rules && git -C semgrep-rules checkout 16b9e6d45f10649f6a531ec4838ed9924372c3bc
-cd ../..
-.venv/bin/python -m pytest -q tests           # 99 offline tests (2 need Semgrep, 2 the OWASP download)
+.venv/bin/python -m pip install -c constraints-linux-py312.txt -r requirements-reproduce.txt
+.venv/bin/python -m pip check
 ```
 
-LLM experiments use NUS SoCLaaS, an OpenAI-compatible API that is free for SoC users and needs the NUS network or VPN. Copy `.env.example` to `.env` and set `SOCLAAS_API_KEY`, then check access with `.venv/bin/python scripts/smoke_llm.py`.
+On Windows, use this installation block instead:
 
-## Reproducing the results
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -c constraints-windows-py312.txt -r requirements-reproduce.txt
+.venv/Scripts/python -m pip check
+```
 
-There are three levels, from cheapest to most complete. Archived runs are never overwritten: `run` refuses an existing name, so every replay needs a new one.
+Subsequent Python commands use `.venv/bin/python`; substitute `.venv/Scripts/python -X utf8` on Windows. The UTF-8 flag is required for table headings containing Unicode and for reading archived text consistently; without it, Python 3.12 on a cp1252 system fails while writing the difference table. `requirements-reproduce.txt` pins OpenAI SDK 3.37.0, pytest 9.1.1 and Semgrep 1.182.1. The constraint files pin transitive packages resolved and tested on their named platforms with Python 3.12. macOS users can install `-r requirements-reproduce.txt` without the platform-specific constraints; that environment has not been release-verified here.
 
-**1. Audit the saved results (no API, no Semgrep, no cache).** Every reported number is regenerated from the run directories in `results/runs/`, and the extractor can be re-checked against the archived evidence.
+**Fetch OWASP before regenerating tables.** Even the saved-result audit reads labels from its pinned CSV. Third-party downloads are omitted from the repository. These commands work in Bash and PowerShell:
 
 ```bash
-.venv/bin/python -m neurosym.cli tables            # results/tables/ and report/tables/ from the saved runs
-.venv/bin/python scripts/realworld_eval.py         # the real-world table, from the saved runs and the defect mapping
-.venv/bin/python scripts/compare_evidence.py       # re-extract every archived alert (needs data/downloads/BenchmarkPython)
+git -c core.autocrlf=false clone https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
+git -C data/downloads/BenchmarkPython checkout f1291485808b66e20ddb6b01b10dc71b3df8c8ba
+git -C data/downloads/BenchmarkPython rev-parse HEAD
 ```
 
-**2. Replay the current version end to end (Semgrep, no API).** This runs the baseline again, re-extracts all evidence with the corrected extractor and replays the stored model responses. It needs the response cache in `results/llm_cache/` (shared separately on request) and a clone that has the tags. Correction runs are named `corr-*` and are checked against the latest correction tag, `review-correction-2`.
+The expected revision is `f1291485808b66e20ddb6b01b10dc71b3df8c8ba`. `core.autocrlf=false` matters on Windows: warning identities include byte-level file hashes.
+
+## Mode 1: audit archived results
+
+This reads published alerts, responses, decisions and labels. It requires the package and OWASP download above, but makes no Semgrep or API calls and does not need the private response cache.
 
 ```bash
-N=".venv/bin/python -m neurosym.cli run --correction --offline"
-$N --subjects diag:test  --name corr-r2-test-diag-qcn  --model qwen3-coder-next
-$N --subjects diag:test  --name corr-r2-test-diag-q9b  --model qwen3.5:9b
-$N --subjects owasp:test --name corr-r2-test-owasp-qcn --model qwen3-coder-next
-$N --subjects owasp:test --name corr-r2-test-owasp-q9b --model qwen3.5:9b
+.venv/bin/python -m neurosym.cli tables
+.venv/bin/python scripts/realworld_eval.py
+git diff --exit-code -- report/tables results/tables
 ```
 
-These four runs are archived. On 25 October 2026 they reproduced every per-alert decision of every arm and every score file of the frozen runs `test-*` exactly, with 0 uncached calls, on Windows 11 with Semgrep 1.182.1. Offline mode stops on a cache miss. Real-world replay needs the additional responses for 16 E prompts regenerated during the first correction; these are absent from the shared cache.
+The final command should report no differences. It compares regenerated tables with the versioned experimental tables. The manually authored literature table is unaffected. This mode checks reported scores; it does not rerun the analyzer or LLM.
 
-**3. Re-run the original frozen protocol.** Check out the tag in a separate worktree and use new run names. Without the cache this calls SoCLaaS again, and the service models may have changed since 22 October 2026, so expect small differences.
+The post-review failure analysis reads archived decisions and the pinned OWASP source:
 
 ```bash
-git worktree add ../neurosym-frozen protocol-freeze && cd ../neurosym-frozen
-N=".venv/bin/python -m neurosym.cli"   # a venv made in this worktree as in Setup
-$N run --subjects owasp:test --name replay-owasp-qcn --model qwen3-coder-next --workers 2
-$N run --subjects diag:test  --name replay-diag-qcn  --model qwen3-coder-next --workers 2
+.venv/bin/python scripts/analyze_failure_modes.py
 ```
 
-The original responses are stored in each `results/runs/<run>/decisions_{L,E}.jsonl` and support the saved-result audit directly.
+The default command prints its findings without writing. Add `--write` to reproduce the derived outputs under `results/analysis/post_review_2026_10_28/`, separate from frozen runs and score tables. See `docs/failure_analysis.md` for interpretation and limits.
 
-**Windows.** The project was developed on macOS and replayed on Windows. `.gitattributes` keeps every checkout in LF, because the baseline hashes subject files byte for byte. Clone the OWASP benchmark with `git -c core.autocrlf=false clone ...` for the same reason. One test, `test_diagnostic_label_evidence`, assumes POSIX paths and fails on Windows.
+## Mode 2: tests and corrected offline replay
 
-**Post-review corrections.** Two independent reviews found programs on which the extractor wrongly proved a warning safe. The fixes, 44 regression programs and their effect are in `docs/decisions.md` (D-R1, tag `review-correction-1`, and D-R2, tag `review-correction-2`). The reviews and the responses to them are in `docs/review/`. Neither correction changed an evidence record of the 220 held-out alert slots (`results/corrections/`), so every frozen score stands. The real-world case study uses a manual per-warning defect mapping in `data/realworld/*_adjudication.csv`, and the raw stability replies are in `results/stability_responses.jsonl`.
+```bash
+.venv/bin/python -m pytest -q tests
+```
 
-**Development runs**, used before the freeze and not reported as test results: `dev-offline-D`, `dev-smoke` (prompts p1), `dev-p2`, `dev-final-owasp`, `dev-final-diag`.
+Semgrep 1.182.1 and the OWASP checkout are required for the complete suite. The diagnostic execution test requires POSIX and is explicitly skipped on Windows; all its assertions remain active on Linux/macOS. A skipped test is not an executed pass.
 
-## Models
+End-to-end offline replay additionally requires a copy of `results/llm_cache/`, shared separately. This private cache is not committed. Copy it into that path without changing filenames; no API key is needed. Original replies are also published in `results/runs/<run>/decisions_L.jsonl` and `decisions_E.jsonl`, supporting Mode 1 directly. Real-world replay additionally needs the 16 corrected E responses from the first review; these are absent from the currently shared cache. The examples below cover the four held-out benchmark/model runs.
 
-`qwen3-coder-next` (primary; vLLM backend, fingerprint `vllm-0.26.0-1cf708c9`) and `qwen3.5:9b` (small-model check; Ollama backend, `reasoning_effort="none"`). Temperature 0, JSON response format, 2,000 output tokens, at most 12,000 input tokens. See `configs/models.json`. The served model and fingerprint of every call are in `results/llm_calls.jsonl`.
+The current `--correction` route checks source against `review-correction-3`. Existing runs are protected from overwriting. These names are fresh in the released archive; change `local` if repeating a replay in the same checkout:
 
-## Licences of third-party subjects
+```bash
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects diag:test --name corr-local-diag-qcn --model qwen3-coder-next
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects diag:test --name corr-local-diag-q9b --model qwen3.5:9b
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects owasp:test --name corr-local-owasp-qcn --model qwen3-coder-next
+.venv/bin/python -m neurosym.cli run --correction --offline --subjects owasp:test --name corr-local-owasp-q9b --model qwen3.5:9b
+```
 
-OWASP Benchmark for Python is GPL-3.0 and is fetched from its original repository at a pinned revision. PyVul and the real-world projects are fetched from their original repositories. The course handout is excluded from the repository.
+`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare `scores.json` and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. `docs/release_verification.json` records the release comparisons.
+
+The correction audit separately compares extracted evidence and deterministic/gate verdicts with the preceding correction. Its command and output accompany `results/corrections/review_correction_3.json`; it uses archived replies and makes no model calls.
+
+## Mode 3: new SoCLaaS generations
+
+This mode incurs new requests. It requires the NUS network or VPN and a SoCLaaS key. Copy `.env.example` to a local `.env` and supply the key there. Never commit that file. Check connectivity with `.venv/bin/python scripts/smoke_llm.py` only when new calls are intended.
+
+Run a new replicate of the corrected implementation with a fresh run name and replicate ID:
+
+```bash
+.venv/bin/python -m neurosym.cli run --correction --subjects owasp:test --name corr-fresh-owasp-qcn --model qwen3-coder-next --replicate 1001 --workers 2
+```
+
+Use a previously unused replicate ID to distinguish new generation from cached requests. Served models can change; new outputs need not match October 2026. Additional runs must not replace frozen archives. To reproduce the original implementation, create a separate worktree at `protocol-freeze`, install its dependencies and subjects there, and use its CLI without `--correction`.
+
+## Compile the report
+
+Install a LaTeX distribution providing `latexmk`, `pdflatex`, BibTeX and `acmart` (MiKTeX was used on Windows). From the repository root:
+
+```bash
+cd report
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+```
+
+The output is `report/main.pdf`. On the verified Windows installation, build in place; MiKTeX's BibTeX invocation hangs with `-outdir=build`. Check for undefined citations and overfull boxes, inspect every PDF page, and verify 6–10 main-text pages including the AI Usage Statement plus at most one references page.
+
+## Historical inputs and models
+
+Real-world source snapshots and adjudication CSVs are tracked. Repeating the original candidate screening or inspecting the registry rule also uses these optional downloads:
+
+```bash
+git -c core.autocrlf=false clone https://github.com/billquan/PyVul.git data/downloads/PyVul
+git -C data/downloads/PyVul checkout 1172bfd1579b4ad2a524549412170d08ca618fb3
+git -c core.autocrlf=false clone https://github.com/semgrep/semgrep-rules.git data/downloads/semgrep-rules
+git -C data/downloads/semgrep-rules checkout 16b9e6d45f10649f6a531ec4838ed9924372c3bc
+```
+
+The primary model was `qwen3-coder-next` (vLLM, fingerprint `vllm-0.26.0-1cf708c9`); the smaller comparison was `qwen3.5:9b` (Ollama, `reasoning_effort="none"`). Both used temperature 0, JSON output, 2,000 output tokens and at most 12,000 input tokens. See `configs/models.json` and the served-model/fingerprint fields in `results/llm_calls.jsonl`.
+
+Development runs (`dev-offline-D`, `dev-smoke`, `dev-p2`, `dev-final-owasp`, `dev-final-diag`) precede the freeze and are not test results. Correction tags and effects are recorded in `docs/decisions.md`. OWASP Benchmark for Python is GPL-3.0 and is fetched from its original repository; PyVul and real-world projects retain their original licences. The course handout is excluded from the public artifact.
