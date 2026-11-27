@@ -1,20 +1,6 @@
-\begin{table*}[!t]
-\caption{Representative approaches and their demonstrated research focus.}
-\label{tab:positioning}
-\small
-\input{tables/positioning}
-\end{table*}
-
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Semgrep-assisted assessment.}
-Munson, Gomez and C\'{a}rdenas~\cite{munson2025} are a close experimental predecessor. They give models Java code and Semgrep SARIF findings, reuse the same SARIF output across runs, and compare models and prompting strategies on OWASP Java. NeuroSym shares this use of a fixed analyzer output. Our Python CWE-22 study focuses on a deterministic refinement control and the measured effect of checking an existing model verdict.
+Munson, Gomez and C\'{a}rdenas~\cite{munson2025} are a close experimental predecessor, since they give models Java code and Semgrep SARIF findings and compare models and prompting strategies on OWASP Java. We share this use of a fixed analyzer output and add a deterministic refinement control and a separate measurement of checking an existing verdict. ZeroFalse~\cite{zerofalse} enriches CodeQL findings with flow-sensitive context and CWE-specific guidance before structured LLM adjudication, which directly overlaps the evidence and obligations of E, and Chen et al.~\cite{chen2027validation} combine several SAST tools, Joern code-property graphs and LLM alert validation with taint-flow explanations. Our experiments measure such evidence guidance against D and L and measure the gate on its own.
 
-\paragraph{Evidence-grounded validation.}
-ZeroFalse~\cite{zerofalse} enriches CodeQL findings with flow-sensitive context and CWE-specific reasoning guidance before structured LLM adjudication. This directly overlaps E's use of program evidence and explicit obligations. Our experiments measure that configuration's benefit relative to D and L, then measure the gate separately. Chen et al.~\cite{chen2027validation} combine multiple SAST tools, Joern code-property graphs and LLM alert validation with taint-flow explanations. Their evidence-grounded reasoning is another close predecessor. NeuroSym's extractor provides a bounded intraprocedural abstraction for comparing deterministic and LLM decisions. The Chen article was available online in 2026 and is assigned to the January 2027 journal volume.
-
-\paragraph{Analysis and agent-based filtering.}
-LLMDFA~\cite{llmdfa} synthesizes extraction and solver-invoking code and uses LLM summaries for customizable dataflow analysis. IRIS~\cite{iris} infers taint specifications for CodeQL and filters paths using code context. LLM4PFA~\cite{llm4pfa} performs iterative interprocedural constraint reasoning with LLM-generated SMT queries. These systems place model reasoning at several analysis stages. NeuroSym fixes candidate generation and examines downstream refinement. Sifting the Noise~\cite{sifting2026}, published at ISSTA 2026, compares agent frameworks and models for alert filtering, including true-positive loss and cost. PySeType~\cite{pysetype} studies semantic type checking, and Memoir~\cite{memoir} learns reusable false-positive memories.
-
-Table~\ref{tab:positioning} summarizes the methodological relationships. Prior work establishes the usefulness of LLM-assisted analysis and triage. Our component comparison asks how much help is incremental to deterministic reasoning and where evidence-grounded decisions still fail. Performance comparisons in this report use our shared subjects and warning units; the table locates research questions across the different experimental settings.
+LLMDFA~\cite{llmdfa}, IRIS~\cite{iris} and LLM4PFA~\cite{llm4pfa} place model reasoning at other analysis stages, from synthesizing dataflow tools and inferring taint specifications to interprocedural constraint reasoning with generated SMT queries, whereas we fix candidate generation and study downstream refinement. Sifting the Noise~\cite{sifting2026} compares agent frameworks and models for alert filtering, including true-positive loss and cost, PySeType~\cite{pysetype} studies semantic type checking, and Memoir~\cite{memoir} learns reusable false-positive memories.

@@ -4,6 +4,7 @@ import json
 
 from . import diagnostics, owasp
 from .config import RESULTS, ROOT
+from .run_archive import load_alerts, load_decisions
 
 RUNS = RESULTS / "runs"
 OUT_TEX, OUT_MD = ROOT / "report" / "tables", RESULTS / "tables"
@@ -12,32 +13,39 @@ MAIN = [("OWASP test", "test-owasp-qcn", "qwen3-coder-next"), ("OWASP test", "te
         ("Diagnostic held-out", "test-diag-qcn", "qwen3-coder-next"), ("Diagnostic held-out", "test-diag-q9b", "qwen3.5:9b")]
 
 
-def _run(name):
-    d = RUNS / name
-    if not (d / "scores.json").exists():
+def _load_archived_run(run_name):
+    run_directory = RUNS / run_name
+    scores_path = run_directory / "scores.json"
+    if not scores_path.exists():
         return None
-    dec = {}
-    for arm in ARMS:
-        f = d / f"decisions_{arm}.jsonl"
-        if f.exists():
-            dec[arm] = {json.loads(l)["alert_id"]: json.loads(l) for l in f.read_text().splitlines()}
-    return {"scores": json.loads((d / "scores.json").read_text()), "manifest": json.loads((d / "manifest.json").read_text()),
-            "alerts": [json.loads(l) for l in (d / "baseline" / "alerts.jsonl").read_text().splitlines()], "decisions": dec}
+
+    decisions = {
+        arm: load_decisions(run_directory, arm)
+        for arm in ARMS
+        if (run_directory / f"decisions_{arm}.jsonl").exists()
+    }
+    return {
+        "scores": json.loads(scores_path.read_text(encoding="utf-8")),
+        "manifest": json.loads((run_directory / "manifest.json").read_text(encoding="utf-8")),
+        "alerts": load_alerts(run_directory),
+        "decisions": decisions,
+    }
 
 
-def f3(x):
-    return "--" if x is None else f"{x:.3f}"
+def _format_metric(value):
+    return "--" if value is None else f"{value:.3f}"
 
 
-def ci(c):
-    return "" if not c else f" [{c[0]:.2f}, {c[1]:.2f}]"
+def _format_confidence_interval(interval):
+    return "" if not interval else f" [{interval[0]:.2f}, {interval[1]:.2f}]"
 
 
-def write(name, tex, md):
-    OUT_TEX.mkdir(parents=True, exist_ok=True)
+def _write_table(name: str, tex: str | None, markdown: str) -> None:
+    if tex is not None:
+        OUT_TEX.mkdir(parents=True, exist_ok=True)
+        (OUT_TEX / f"{name}.tex").write_text(tex, encoding="utf-8", newline="\n")
     OUT_MD.mkdir(parents=True, exist_ok=True)
-    (OUT_TEX / f"{name}.tex").write_text(tex)
-    (OUT_MD / f"{name}.md").write_text(md)
+    (OUT_MD / f"{name}.md").write_text(markdown, encoding="utf-8", newline="\n")
 
 
 def subjects_table():
@@ -54,16 +62,26 @@ def subjects_table():
     tex += ["\\bottomrule", "\\end{tabular}"]
     md = "| Corpus | Units | Vulnerable | Safe | Families |\n|---|---|---|---|---|\n" + \
          "".join(f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} |\n" for r in rows)
-    write("subjects", "\n".join(tex) + "\n", md)
+    _write_table("subjects", "\n".join(tex) + "\n", md)
+
+
+def _format_interval_cell(interval):
+    return "--" if not interval else f"[{interval[0]:.2f}, {interval[1]:.2f}]"
 
 
 def main_table():
-    tex = ["\\begin{tabular}{llrrrrrrrr}", "\\toprule",
-           "Subjects / model & Arm & TP & FP & FN & Prec. & Rec. & F1 & TP ret. & FP rem. \\\\", "\\midrule"]
+    tex = [
+        '\\begin{tabular*}{\\textwidth}{@{\\extracolsep{\\fill}}llrrrrrrrrcrcr@{}}',
+        '\\toprule',
+        ' & & & & & & & & & \\multicolumn{2}{c}{TP retention} & \\multicolumn{2}{c}{FP removal} & Wrongful \\\\',
+        '\\cmidrule(lr){10-11}\\cmidrule(lr){12-13}',
+        'Subjects / model & Arm & TP & FP & FN & TN & Prec. & Rec. & F1 & Value & 95\\% CI & Value & 95\\% CI & supp. \\\\',
+        '\\midrule',
+    ]
     md = ["| Subjects | Model | Arm | TP | FP | FN | TN | Precision | Recall | F1 | TP retention [95% CI] | FP removal [95% CI] | Wrongful supp. |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for label, run, model in MAIN:
-        r = _run(run)
+        r = _load_archived_run(run)
         if r is None:
             continue
         m, c = r["scores"]["metrics"], r["scores"].get("ci95", {})
@@ -72,15 +90,22 @@ def main_table():
                 continue
             v, cc = m[arm], c.get(arm, {})
             head = f"\\multirow{{5}}{{*}}{{\\shortstack[l]{{{label}\\\\\\texttt{{{model}}}}}}}" if i == 0 else ""
-            tex.append(f"{head} & {arm} & {v['tp']} & {v['fp']} & {v['fn']} & {f3(v['precision'])} & {f3(v['recall'])} & "
-                       f"{f3(v['f1'])} & {f3(v['tp_retention'])} & {f3(v['fp_removal'])} \\\\")
-            md.append(f"| {label} | {model} | {arm} | {v['tp']} | {v['fp']} | {v['fn']} | {v['tn']} | {f3(v['precision'])} | "
-                      f"{f3(v['recall'])} | {f3(v['f1'])} | {f3(v['tp_retention'])}{ci(cc.get('tp_retention'))} | "
-                      f"{f3(v['fp_removal'])}{ci(cc.get('fp_removal'))} | {v['wrongful_suppressions']} |")
+            tp_interval = _format_confidence_interval(cc.get("tp_retention")).strip()
+            fp_interval = _format_confidence_interval(cc.get("fp_removal")).strip()
+            fields = [
+                head, arm, v["tp"], v["fp"], v["fn"], v["tn"],
+                _format_metric(v["precision"]), _format_metric(v["recall"]), _format_metric(v["f1"]),
+                _format_metric(v["tp_retention"]), tp_interval,
+                _format_metric(v["fp_removal"]), fp_interval, v["wrongful_suppressions"],
+            ]
+            tex.append(" & ".join(map(str, fields)) + ' \\\\')
+            md.append(f"| {label} | {model} | {arm} | {v['tp']} | {v['fp']} | {v['fn']} | {v['tn']} | {_format_metric(v['precision'])} | "
+                      f"{_format_metric(v['recall'])} | {_format_metric(v['f1'])} | {_format_metric(v['tp_retention'])}{_format_confidence_interval(cc.get('tp_retention'))} | "
+                      f"{_format_metric(v['fp_removal'])}{_format_confidence_interval(cc.get('fp_removal'))} | {v['wrongful_suppressions']} |")
         tex.append("\\midrule")
     tex[-1] = "\\bottomrule"
-    tex.append("\\end{tabular}")
-    write("main", "\n".join(tex) + "\n", "\n".join(md) + "\n")
+    tex.append("\\end{tabular*}")
+    _write_table("main", "\n".join(tex) + "\n", "\n".join(md) + "\n")
 
 
 def unit_predictions(r):
@@ -94,7 +119,7 @@ def unit_predictions(r):
 
 
 def diagnostic_table(run="test-diag-qcn"):
-    r = _run(run)
+    r = _load_archived_run(run)
     if r is None:
         return
     rows = diagnostics.manifest()
@@ -128,7 +153,7 @@ def diagnostic_table(run="test-diag-qcn"):
     lines_md.append("| **Total** | " + " | ".join(f"{totals[a]}/{n_pairs}" for a in ARMS) + " | |")
     gate = collections.Counter(d["gate"]["category"] or d["gate"]["check"] for d in r["decisions"]["EC"].values())
     lines_md.append("\nEC gate outcomes: " + ", ".join(f"{k}: {v}" for k, v in sorted(gate.items())))
-    write("diagnostic_pairs", "\n".join(tex) + "\n", "\n".join(lines_md) + "\n")
+    _write_table("diagnostic_pairs", "\n".join(tex) + "\n", "\n".join(lines_md) + "\n")
 
 
 def gold_by_unit(run):
@@ -146,7 +171,7 @@ def gate_table():
            "Corpus, model & E supp. & Struct. & Contract & Semantic & \\multicolumn{2}{c}{Rejected: wrong / correct} \\\\",
            "\\midrule"]
     for label, run, model in MAIN:
-        r = _run(run)
+        r = _load_archived_run(run)
         if r is None or "EC" not in r["decisions"]:
             continue
         gold = gold_by_unit(run)
@@ -161,7 +186,7 @@ def gate_table():
         md.append("| " + " | ".join(str(x) for x in row) + " |")
         tex.append(" & ".join(str(x).replace("_", "\\_") for x in row) + " \\\\")
     tex += ["\\bottomrule", "\\end{tabular}"]
-    write("gate", "\n".join(tex) + "\n", "\n".join(md) + "\n")
+    _write_table("gate", "\n".join(tex) + "\n", "\n".join(md) + "\n")
 
 
 def resources_table():
@@ -171,7 +196,7 @@ def resources_table():
           "|---|---|---|---|---|---|---|---|---|---|"]
     tex = ["\\begin{tabular}{llrrrrr}", "\\toprule", "Run & Model & Requests & Uncached & In tok. & Out tok. & Time (s) \\\\", "\\midrule"]
     for label, run, model in MAIN:
-        r = _run(run)
+        r = _load_archived_run(run)
         if r is None:
             continue
         m = r["manifest"]
@@ -187,7 +212,7 @@ def resources_table():
     md.append(f"\nWhole project to date (development + test + stability): {total_uncached} uncached requests, "
               f"{total_tokens:,} tokens (caps: 1,500 requests, 12M tokens).")
     tex += ["\\bottomrule", "\\end{tabular}"]
-    write("resources", "\n".join(tex) + "\n", "\n".join(md) + "\n")
+    _write_table("resources", "\n".join(tex) + "\n", "\n".join(md) + "\n")
 
 
 def status_table():
@@ -195,7 +220,7 @@ def status_table():
     md = ["| Run | Arm | Valid reply | Valid after schema repair | Invalid after repair (kept) | No evidence (kept) | Transport error (kept) |",
           "|---|---|---|---|---|---|---|"]
     for label, run, model in MAIN:
-        r = _run(run)
+        r = _load_archived_run(run)
         if r is None:
             continue
         for arm in ("L", "E"):
@@ -204,7 +229,7 @@ def status_table():
                    sum(v for k, v in st.items() if k.startswith("invalid_")), st["no_evidence"] + st["over_input_budget"],
                    sum(v for k, v in st.items() if k.startswith("error:")))
             md.append(f"| {run} | {arm} | " + " | ".join(str(x) for x in row) + " |")
-    (OUT_MD / "status.md").write_text("\n".join(md) + "\n")
+    _write_table("status", None, "\n".join(md) + "\n")
 
 
 def sensitivity_table():
@@ -219,7 +244,7 @@ def sensitivity_table():
            " & & official & excl. & official & excl. \\\\", "\\midrule"]
     units_all = [{"unit": c.name, "gold": c.vulnerable, "family": c.family} for c in owasp.load("test")]
     for label, run, model in MAIN:
-        if "owasp" not in run or (r := _run(run)) is None:
+        if "owasp" not in run or (r := _load_archived_run(run)) is None:
             continue
         reported = {a["unit"] for a in r["alerts"]}
         kept = {a: set(u) for a, u in r["scores"]["retained_units"].items()}
@@ -227,14 +252,14 @@ def sensitivity_table():
         for arm in ARMS:
             o, x = scoring.metrics(units_all, reported, kept[arm]), scoring.metrics(sub, reported, kept[arm])
             fpo, fpx = f"{o['fp_removal']:.3f}", f"{x['fp_removal']:.3f}"
-            md.append(f"| {run} | {arm} | {fpo} | {fpx} | {f3(o['tp_retention'])} | {f3(x['tp_retention'])} |")
+            md.append(f"| {run} | {arm} | {fpo} | {fpx} | {_format_metric(o['tp_retention'])} | {_format_metric(x['tp_retention'])} |")
             short = {"qwen3-coder-next": "coder-next", "qwen3.5:9b": "9b"}[model]
-            tex.append(f"{short if arm == 'S' else ''} & {arm} & {fpo} & {fpx} & {f3(o['tp_retention'])} & {f3(x['tp_retention'])} \\\\")
+            tex.append(f"{short if arm == 'S' else ''} & {arm} & {fpo} & {fpx} & {_format_metric(o['tp_retention'])} & {_format_metric(x['tp_retention'])} \\\\")
         tex.append("\\midrule")
     tex[-1] = "\\bottomrule"
     tex.append("\\end{tabular}")
     md.append(f"\nExcluded as ambiguous ({len(amb)}): {', '.join(sorted(amb))}")
-    write("sensitivity", "\n".join(tex) + "\n", "\n".join(md) + "\n")
+    _write_table("sensitivity", "\n".join(tex) + "\n", "\n".join(md) + "\n")
 
 
 def main():
@@ -256,7 +281,7 @@ def paired_differences(run, resamples=2000, seed=6215):
     """95% family-bootstrap CIs for differences between arms, using the same resamples for both arms."""
     import random
     from . import scoring
-    r = _run(run)
+    r = _load_archived_run(run)
     if r is None:
         return None
     s = json.loads((RUNS / run / "scores.json").read_text())
@@ -311,4 +336,4 @@ def differences_table():
                 c = v[k]["ci95"]
                 cells.append(f"{v[k]['point']:+.3f}" + (f" [{c[0]:+.3f}, {c[1]:+.3f}]" if c else ""))
             md.append(f"| {run} | {comp} | " + " | ".join(cells) + " |")
-    (OUT_MD / "differences.md").write_text("\n".join(md) + "\n")
+    _write_table("differences", None, "\n".join(md) + "\n")

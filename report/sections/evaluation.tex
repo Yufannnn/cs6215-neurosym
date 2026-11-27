@@ -1,13 +1,11 @@
 \section{Evaluation}
 \label{sec:eval}
 
-\subsection{Setup}
+\subsection{Experimental design}
 \paragraph{Subjects.}
-Table~\ref{tab:subjects} lists the three subject sets. The OWASP Benchmark for Python~\cite{owaspbench} has 168 path-traversal cases: 65 vulnerable and 103 safe. At a pinned revision, we group cases by \emph{flow template}, the normalized code between source and sink value, then apply a seeded split. Development contains 34 cases in 7 families; the held-out set contains 134 cases in 61 families. Families are computed automatically. The case read during planning was assigned to development, and held-out inspection and analysis began after the freeze.
+Table~\ref{tab:subjects} lists the benchmark subjects. The OWASP Benchmark for Python~\cite{owaspbench} has 168 path-traversal cases, of which 65 are vulnerable and 103 safe. We group the cases at a pinned revision by \emph{flow template}, the normalized code between source and sink value, and apply a seeded split that places 34 cases in 7 families in development and 134 cases in 61 families in the held-out set, whose inspection began only after the freeze.
 
-We constructed 12 development and 24 held-out diagnostic pairs as small Flask handlers using Python, Flask and OWASP guidance. Each pair changes one security-relevant detail, such as which value a guard checks. Family labels are disjoint between splits; mechanisms including \texttt{basename} and decode-after-check recur. A harness stubs the filesystem and runs 195 combinations of traversal payloads, benign inputs and control settings per handler. Every vulnerable program has an input that accesses a path outside the root. Every safe program has a short static justification and completed tests with no escape witness. The harness rejected four intended labels, leading to corrections and the redesign of two held-out programs before comparative evaluation.
-
-For the real-world case study, we screened PyVul~\cite{pyvul} CWE-22 commits in a fixed order. Eligibility required an accessible repository, a non-test Python change and Flask request usage. The recorded screening yielded six candidate vulnerable/fixed target pairs across four projects. After the runs, we assessed task applicability and mapped individual warnings to the documented defects.
+We also constructed 12 development and 24 held-out diagnostic pairs of small Flask handlers in which each pair changes one security-relevant detail, such as which value a guard checks, with family labels disjoint between splits. A harness stubs the filesystem and runs 195 combinations of traversal payloads, benign inputs and control settings per handler, so that every vulnerable program has an input that reaches a path outside the root and every safe program has a static justification and no escape witness. The harness rejected four intended labels, which we corrected before the comparative evaluation. For a real-world case study, we screened PyVul~\cite{pyvul} CWE-22 commits in a fixed order for an accessible repository, a non-test Python change and Flask request usage, which yielded six vulnerable and fixed target pairs across four projects.
 
 \begin{table}[t]
 \caption{Evaluation subjects.}
@@ -16,94 +14,66 @@ For the real-world case study, we screened PyVul~\cite{pyvul} CWE-22 commits in 
 \end{table}
 
 \paragraph{Protocol.}
-The pre-test freeze covers the Semgrep rule, split, diagnostic manifest, p2 prompts, analyzer, gate and scorer. A test case or program counts as reported when at least one of its warnings is retained. We measure precision, recall, F1, TP retention $|R\cap G|/|A\cap G|$ and FP removal $|(A\setminus R)\setminus G|/|A\setminus G|$, where $A$ is the baseline-reported set, $R$ the retained set and $G$ the vulnerable set. We compute 95\% percentile intervals using 2{,}000 family-bootstrap resamples. SoCLaaS serves both models at temperature 0 with JSON output: \texttt{qwen3-coder-next} is primary, and \texttt{qwen3.5:9b} provides a smaller-model comparison with thinking turned off.
+The pre-test freeze covers the Semgrep rule, split, diagnostic manifest, p2 prompts, analyzer, gate and scorer. A test case counts as reported when at least one of its warnings is retained. Besides precision, recall and F1, we report TP retention, the fraction of baseline-detected vulnerabilities that a configuration keeps, and FP removal, the fraction of baseline false positives that it drops. Since every configuration filters the warnings of the baseline, end-to-end recall equals baseline recall multiplied by TP retention. We compute 95\% percentile intervals from 2{,}000 family-bootstrap resamples. SoCLaaS serves both models at temperature 0 with JSON output, with \texttt{qwen3-coder-next} as the primary model and \texttt{qwen3.5:9b}, with thinking turned off, as a smaller comparison model.
 
-Since $R\subseteq A$, end-to-end recall equals baseline recall multiplied by TP retention. Complete retention in a sample therefore preserves the baseline's misses.
-
-\paragraph{Comparisons and questions.}
-RQ1 compares all five configurations, using S-to-D to establish what deterministic refinement resolves. RQ2 examines the L-to-E prompting bundle, E-to-D disagreements and the isolated E-to-EC gate. RQ3 traces those differences to source code, labels and saved rationales. RQ4 checks the resulting decisions across fresh generations and the smaller model, alongside their cost.
-
-\begin{table*}[!t]
+\begin{table*}[t]
 \caption{Held-out results at unit level.}
 \label{tab:main}
 \small\input{tables/main}
 \end{table*}
 
-\subsection{RQ1: The removal/retention trade-off}
-Table~\ref{tab:main} shows how many false warnings each method removes and how many detected vulnerabilities it retains. Semgrep reports 68 of 134 held-out OWASP cases: 35 vulnerable and 33 safe. It misses 23 vulnerabilities, with 15 flows through string slices and eight through dictionary subscript stores and reads. These misses persist through every filtering configuration.
+\subsection{RQ1: Removal and retention trade-off}
+Table~\ref{tab:main} shows how many false warnings each configuration removes and how many detected vulnerabilities it retains, and the artifact lists the matching intervals. Semgrep reports 68 of the 134 held-out OWASP cases, 35 vulnerable and 33 safe, and misses 23 vulnerabilities, 15 through string slices and eight through dictionary subscript stores and reads, and these misses persist through every filtering configuration.
 
-D removes 12 of 33 false positives and retains all 35 detected vulnerabilities. In each removed case, constant folding excludes the branch carrying attacker data. The 21 remaining false positives have four causes. Eight use a block-list such as \texttt{'../' in bar}. Their official labels are safe; a bare \texttt{..} still reaches the parent directory, making these labels ambiguous under our threat model. Five compare an absolute path with a relative prefix and always reject. Four store tainted data under one \texttt{ConfigParser} key and read another, requiring unmodelled key separation. Four read a path segment fixed to \texttt{benchmark} by routing, a constraint outside our request-data policy.
+D removes 12 of the 33 false positives and keeps all 35 detected vulnerabilities, raising precision from 51.5\% to 62.5\% at a recall of 60.3\%, and in each removed case constant folding excludes the branch that carries attacker data. Eight of the 21 remaining false positives use a block-list such as \texttt{'../' in bar}, and although their official labels are safe, a bare \texttt{..} still reaches the parent directory, which makes these labels ambiguous under our threat model. The other thirteen compare an absolute path with a relative prefix, store tainted data under one \texttt{ConfigParser} key and read another, or read a path segment that routing fixes to \texttt{benchmark}. Scores use the official labels, and excluding the eight ambiguous cases raises the FP removal of D and E from 0.36 to 0.48 while lowering that of the smaller model's L from 0.70 to 0.64, since seven of its removals fall in that group.
 
-Scores use official labels. Excluding the eight ambiguous cases raises D and E's FP removal from 0.36 to 0.48 and lowers the smaller model's L from 0.70 to 0.64. Seven of L's removals belong to that disputed group.
+With both models E makes the same OWASP decisions as D, while plain triage with the primary model removes 11 false positives and dismisses one real vulnerability. On the held-out diagnostic pairs, D removes 13 of 19 false positives and keeps all 23 detected vulnerabilities. With the primary model, L removes 15 false positives and loses seven vulnerabilities, whereas E and EC also remove 15 but lose only two.
 
-With both models, E makes exactly the same OWASP decisions as D. Plain triage with the primary model removes 11 false positives and wrongly dismisses one real vulnerability.
+Paired bootstrap differences on the diagnostic pairs show that evidence reduces wrongful suppressions relative to plain triage, by five with a 95\% interval from one to ten for the primary model and by eight with an interval from three to fourteen for the smaller model. On OWASP every paired-difference interval includes zero, and the FP-removal interval of D spans 0.00 to 0.67. The diagnostic intervals describe variation within our 12 constructed held-out families, and a retention interval of 1.00 to 1.00 reflects zero observed losses without bounding future loss.
 
-On the held-out diagnostic pairs, which include non-standard guards, D removes 13 of 19 false positives and retains all 23 detected vulnerabilities. With the primary model, L removes 15 false positives and loses seven vulnerabilities. E and EC also remove 15 false positives and lose two.
-
-\paragraph{Uncertainty.}
-Paired bootstrap differences on the diagnostic pairs show fewer wrongful suppressions with evidence: E$-$L is $-5$ [$-10$, $-1$] for \texttt{qwen3-coder-next} and $-8$ [$-14$, $-3$] for \texttt{qwen3.5:9b}. On OWASP, all paired-difference intervals include zero; D's FP-removal interval spans [0.00, 0.67]. Diagnostic intervals describe variation within our 12 constructed held-out families. A retention interval of [1.00, 1.00] reflects zero observed losses and gives no bound on future loss. Per-cell intervals accompany the artifact tables.
-
-\subsection{RQ2: Do evidence and the gate help?}
-
+\subsection{RQ2: Value of evidence and the gate}
 \paragraph{Evidence versus ordinary prompting.}
-Evidence-guided triage reduces the primary model's wrongful suppressions from seven to two on the diagnostic pairs at equal FP removal. L's failures include decode-after-check, prefix confusion, a logging guard and a reachable \texttt{match} default. Its rationales trust nearby checks or reassuring names; the extracted facts identify the value consumed at the sink. E changes three things together: representation, explicit obligations and supplied analysis conclusions. The measured effect belongs to that combined design. Retention also includes conservative fallbacks: one vulnerable E case lacks an evidence record. L has three invalid replies, retaining one vulnerable and two safe programs.
-
-The five recovered vulnerabilities comprise four valid E judgments and the missing-evidence fallback, \texttt{checked\_vs\_original2}. Equal aggregate FP removal also hides different decisions: E correctly suppresses the two safe \texttt{unreachable\_flow} programs whose L replies are invalid, but retains \texttt{absolute\_join2} and \texttt{alternate\_branch1}, which L suppresses correctly. This nine-case change separates reasoning improvements, response failures and conservative fallback behaviour.
+On the diagnostic pairs, evidence-guided triage reduces the wrongful suppressions of the primary model from seven to two at equal FP removal. The failures of L involve decode-after-check, prefix confusion, a logging guard and a reachable \texttt{match} default, where its rationales trust nearby checks or reassuring names, whereas the extracted facts identify the value consumed at the sink. Because E changes the representation, the obligations and the supplied analysis conclusions together, the measured effect belongs to that combined design. The five recovered vulnerabilities comprise four valid E judgments and one conservative fallback for \texttt{checked\_vs\_original2}, which has no evidence record. Equal aggregate FP removal also hides different decisions, since E correctly suppresses the two safe \texttt{unreachable\_flow} programs on which L returned invalid replies but retains \texttt{absolute\_join2} and \texttt{alternate\_branch1}, which L suppresses correctly.
 
 \paragraph{Increment over deterministic refinement.}
-D retains every detected vulnerability on both corpora. On OWASP, E matches its 12 false-positive removals with each model. On the pairs, primary-model E removes two more false positives than D and discards two real vulnerabilities. This is the practical trade-off behind its higher removal rate.
+D keeps every detected vulnerability on both corpora, and E matches its 12 OWASP false-positive removals with each model. On the pairs, the primary model's E removes two more false positives than D at the cost of two real vulnerabilities, which is the practical trade-off behind its higher removal rate.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/gate.pdf}
+\caption{How the gate classifies or rejects each suppression made by E.}
+\Description{Stacked horizontal bars for four runs. On OWASP the gate accepts structural suppressions and rejects one or five correct ones. On the diagnostic pairs it accepts trusted-contract and semantic-judgment suppressions and rejects none.}
+\label{fig:gate}
+\end{figure}
 
 \paragraph{The gate.}
-The gate rejects zero wrongful suppressions on held-out data. On OWASP it rejects one correct suppression with the primary model and five with the smaller model (Table~\ref{tab:gate}). The primary-model case has a constant sink value; E cites a non-dominating guard to justify the correct decision, and EC rejects that justification. Every accepted OWASP suppression falls in \texttt{structural\_check\_passed}, within the deterministic recognizers' coverage.
+Figure~\ref{fig:gate} shows that the gate never rejects a wrongful suppression on held-out data. On OWASP it rejects one correct suppression with the primary model, where the sink value is constant but E cites a non-dominating guard to justify the decision, and five with the smaller model for the reason given under RQ4. Every accepted OWASP suppression falls in \texttt{structural\_check\_passed}, within the coverage of the recognizers of D. On the diagnostic pairs EC accepts four suppressions beyond D, all marked \texttt{semantic\_judgment\_remaining}. Two of them correctly accept canonicalization followed by a check and \texttt{basename} combined with rejection of \texttt{..}, whereas the other two wrongly accept a bare \texttt{startswith(ROOT)} check, which lets \texttt{'/srv/files2/x'} pass a check for \texttt{'/srv/files'}, and a containment check that the attacker can disable through another parameter. Both wrong guards pass the dominance and dependency checks while leaving the path unconfined, so EC keeps both vulnerability losses of E and lowers its 12 OWASP false-positive removals to 11 for the primary model and seven for the smaller one.
 
-On the diagnostic pairs EC accepts four suppressions beyond D, all marked \texttt{semantic\_judgment\_remaining}. Two correctly accept canonicalization followed by a check and \texttt{basename} combined with rejection of \texttt{..}. Two wrongly accept a bare \texttt{startswith(ROOT)} check and containment that an attacker can disable through another parameter. For example, a prefix check against \texttt{'/srv/files'} accepts \texttt{'/srv/files2/x'}, which names a sibling directory. Both wrong guards pass dominance and dependency checks while failing to confine the path. EC therefore preserves E's vulnerability losses. On OWASP it reduces E's 12 false-positive removals to 11 for the primary model and seven for the smaller model.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/pairs.pdf}
+\caption{Held-out diagnostic pairs solved per family. Rose dots mark wrongful suppressions.}
+\Description{A heatmap of twelve families by five configurations. D, E and EC each solve 17 of 24 pairs, L solves 13 and S solves 4. Wrongful suppressions by L cluster in checked versus original, prefix confusion and unreachable flow.}
+\label{fig:pairs}
+\end{figure}
 
-\begin{table*}[!t]
-\caption{E's suppressions under the EC gate.}
-\label{tab:gate}
-\centering\small\input{tables/gate}
-\end{table*}
-
-\subsection{RQ3: Patterns}
-A pair is solved when both members are classified correctly. D, E and EC each solve 17 of 24 pairs; L solves 13 (Table~\ref{tab:pairs}). Their successes differ by family. Table~\ref{tab:cases} groups representative decisions by the component responsible. The archived case audit records source lines, verdicts, gate reasons and input hashes, and independently checks TP/FP/FN counts against saved scores. It is a retrospective explanation of the existing runs.
-
-D handles overwrites, unreachable flows, recognized \texttt{realpath} and \texttt{abspath} containment, checks on the wrong value and logging-only guards. Its unresolved safe members use block-lists, \texttt{basename}, \texttt{normpath} containment or multiple reaching definitions. E and EC recover the \texttt{normpath} and \texttt{basename}-with-rejection pairs. They also lose the prefix-confusion and attacker-switchable-guard pairs that D gets right.
-
-Two pairs fail across all configurations. The first named-sanitizer pair requires reading a helper body outside the analyzed function. In the first aliasing pair, Semgrep's \texttt{append} propagator taints an alias and leaves the list itself untainted, producing its sole false negative on the pairs.
+\subsection{RQ3: Program patterns behind the outcomes}
+A pair counts as solved when both of its members are classified correctly. Figure~\ref{fig:pairs} shows that D, E and EC each solve 17 of the 24 pairs and L solves 13, although their successes differ by family, and Table~\ref{tab:cases} groups representative decisions by the component responsible. D handles overwrites, unreachable flows, recognized \texttt{realpath} and \texttt{abspath} containment, checks on the wrong value and logging-only guards, whereas its unresolved safe members use block-lists, \texttt{basename}, \texttt{normpath} containment or multiple reaching definitions. E and EC recover the \texttt{normpath} pair and the pair that combines \texttt{basename} with rejection, but they lose the prefix-confusion and attacker-switchable-guard pairs that D gets right. Two pairs fail in every configuration, because the first named-sanitizer pair requires reading a helper body outside the analyzed function, and in the first aliasing pair the \texttt{append} propagator of Semgrep taints an alias while leaving the list itself untainted, which produces the only false negative of the baseline on the pairs.
 
 \begin{table}[t]
-\caption{Held-out diagnostic pair accuracy and wrongful suppressions.}
-\label{tab:pairs}
-\footnotesize\setlength{\tabcolsep}{2.5pt}\input{tables/diagnostic_pairs}
+\caption{Failure taxonomy from archived primary-model decisions.}
+\label{tab:cases}
+\footnotesize
+\input{tables/failure_taxonomy}
 \end{table}
 
-\begin{table*}[!t]
-\caption{Failure taxonomy grounded in archived primary-model decisions. Diagnostic names identify the indicated safe or vulnerable member.}
-\label{tab:cases}
-\small
-\input{tables/failure_taxonomy}
-\end{table*}
-
 \paragraph{Real-world case study.}
-We mapped warnings to fix diffs after the runs, with configuration decisions hidden during adjudication. The mapping is in \texttt{data/realworld/*\_adjudication.csv}. Four of six targets fit the task; the excluded targets concern CORS matching and Windows drive letters. In whoogle-search, Semgrep reports the documented request-to-file flow through three warnings retained by every configuration. A fourth warning, \texttt{send\_file(io.BytesIO())}, concerns a separate SSRF fix and is classified as unrelated. In mlflow \texttt{5044878da0}, two warnings use a raw request path replaced by a validated path in the fix. We classify them as fix-related because local exploitability remains unresolved. D, E and EC retain both; L drops both. Semgrep misses opendiamond and mlflow \texttt{ac4b697bb0} because of an undeclared route-parameter source or a cross-function flow.
-
-At fixed revisions, Semgrep still reports five defect-site warnings involving an unmodelled allow-list regex or validator. D, E and EC retain all five; L retains one. These sites receive a neutral label. In particular, whoogle's allow-list accepts \texttt{..} and reaches the configuration directory's parent. Opening that directory fails, leaving residual path escape with no demonstrated file read. The case study provides individual examples of baseline coverage and filtering behaviour.
-
-The source-level fixes also test whether the diagnostic mechanisms arise externally. In mlflow \texttt{5044878da0}, a discarded call to \texttt{validate\_path\_is\_safe(path)} becomes an assignment of its returned value to \texttt{path}. This is a checked-versus-consumed-value distinction in real code. It supports the relevance of tracking the consumed value; local exploitability remains unresolved. The missed opendiamond and mlflow targets independently illustrate source-policy and interprocedural limits. Auditing all six fix diffs and all 16 archived warnings supports these bounded observations. We retain the existing cases and labels; no additional experiment is needed for these claims.
+We mapped warnings to fix diffs after the runs, with configuration decisions hidden during adjudication. Four of the six targets fit the task, since the other two concern CORS matching and Windows drive letters. In whoogle-search, three warnings for the documented request-to-file flow are retained by every configuration. In mlflow \texttt{5044878da0}, the fix turns a discarded call to \texttt{validate\_path\_is\_safe(path)} into an assignment of its result to \texttt{path}, which is the checked-versus-consumed distinction of our diagnostic pairs in real code, and D, E and EC retain both warnings on the unvalidated path while L drops both, although local exploitability remains unresolved. At the fixed revisions Semgrep still reports five defect-site warnings that involve an unmodelled allow-list regex or validator, of which D, E and EC retain all five and L retains one. Semgrep misses opendiamond and mlflow \texttt{ac4b697bb0} because of an undeclared route-parameter source and a cross-function flow, which illustrate the source-policy and interprocedural limits of the baseline.
 
 \subsection{RQ4: Stability, model size and cost}
 \input{sections/rq4}
 
-\begin{table*}[!t]
-\caption{LLM resources per held-out run.}
-\label{tab:resources}
-\centering\small\input{tables/resources}
-\end{table*}
+\subsection{Post-hoc extension and threats to validity}
+After inspecting the two wrongful suppressions of EC, we tried an exploratory variant, EC+, that also rejects containment-shaped guards failing the recognizer of D and guards whose truth depends on other attacker input. Replaying the archived E responses on the diagnostic test programs gives TP retention 1.000 and FP removal 0.737, against 0.913 and 0.789 for EC, but EC+ loses three correct suppressions on OWASP development data, and since its test programs had already been inspected, EC+ still needs a fresh evaluation.
 
-\subsection{Post-hoc extension}
-After inspecting EC's two wrongful suppressions, we added two checks in an exploratory variant, \textbf{EC+}. It rejects containment-shaped guards that fail D's recognizer and guards whose truth depends on other attacker input. Replaying archived E responses gives TP retention 1.000 and FP removal 0.737 on the diagnostic test programs, compared with EC's 0.913 and 0.789. OWASP test decisions stay the same. On OWASP development data, EC+ loses three correct suppressions whose rationales cite unsafe prefix guards for constant values. These are post-hoc results on already-inspected test programs; fresh evaluation would be needed to assess EC+.
-
-\subsection{Threats to validity}
-OWASP Python is a preliminary, template-generated benchmark. Its labels include always-rejecting checks and the eight ambiguous block-list cases examined in RQ1. Our diagnostic families reflect our own choice of difficult patterns; their labels rely on finite execution tests and short static arguments. They measure performance on those constructed families. The real-world sample is too small to estimate detection or retention rates. The reviews in Section~\ref{sec:correction} found extractor bugs, and further implementation errors remain possible.
-
-Small samples and few clusters for some errors limit generalization. The model comparison combines differences in family, size, serving stack and reasoning mode. We record served model names and backend fingerprints because SoCLaaS deployments can change; primary-model calls shared one fingerprint. Public benchmark code may also occur in model training data.
+OWASP Python is a preliminary, template-generated benchmark whose labels include always-rejecting checks and the eight ambiguous block-list cases. Our diagnostic families reflect our own choice of difficult patterns, and their labels rely on finite execution tests and short static arguments. Small samples limit generalization, the real-world sample is too small to estimate rates, and the model comparison combines differences in family, size, serving stack and reasoning mode. We record served model names and backend fingerprints because SoCLaaS deployments can change. Public benchmark code may occur in model training data, and further extractor errors remain possible after the corrections in Section~\ref{sec:correction}.

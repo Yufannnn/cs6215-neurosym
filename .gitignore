@@ -5,9 +5,7 @@ __pycache__/
 *.egg-info/
 .DS_Store
 
-# downloaded tools and large subjects (fetched by scripts, documented in README)
-tools/*
-!tools/README.md
+# downloaded subjects (see docs/reproducing.md)
 data/downloads/
 
 # LLM response cache is large; the call log is kept

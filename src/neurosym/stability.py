@@ -8,26 +8,34 @@ from . import refine, triage
 from .config import RESULTS
 from .llm import LLM
 from .pipeline import load_models
+from .run_archive import load_alerts, load_decisions, load_evidence
 
 SEED, SAMPLE, REPLICATES = 6215, 30, (1, 2, 3)
 
 
-def _load(run):
-    d = RESULTS / "runs" / run
-    alerts = [json.loads(l) for l in (d / "baseline" / "alerts.jsonl").read_text().splitlines()]
-    dec = {arm: {json.loads(l)["alert_id"]: json.loads(l) for l in (d / f"decisions_{arm}.jsonl").read_text().splitlines()}
-           for arm in ("E", "L", "EC")}
-    recs = {a["alert_id"]: json.loads((d / "evidence" / f"{a['alert_id']}.json").read_text())
-            for a in alerts if (d / "evidence" / f"{a['alert_id']}.json").exists()}
-    return alerts, dec, recs
+def _load_stability_inputs(run_name):
+    run_directory = RESULTS / "runs" / run_name
+    alerts = load_alerts(run_directory)
+    decisions = {arm: load_decisions(run_directory, arm) for arm in ("E", "L", "EC")}
+    evidence_by_alert = {}
+    for alert in alerts:
+        alert_id = alert["alert_id"]
+        record = load_evidence(run_directory, alert_id)
+        if record is not None:
+            evidence_by_alert[alert_id] = record
+    return alerts, decisions, evidence_by_alert
 
 
 def sample(runs):
     """Stratify by the frozen E decision (suppress / retain), 15 each where available, seeded."""
     pool = []
     for run in runs:
-        alerts, dec, recs = _load(run)
-        pool += [(run, a, recs.get(a["alert_id"]), dec) for a in alerts if a["alert_id"] in recs]
+        alerts, decisions, evidence_by_alert = _load_stability_inputs(run)
+        pool.extend(
+            (run, alert, evidence_by_alert[alert["alert_id"]], decisions)
+            for alert in alerts
+            if alert["alert_id"] in evidence_by_alert
+        )
     rng = random.Random(SEED)
     strata = {s: [p for p in pool if p[3]["E"][p[1]["alert_id"]]["decision"] == s] for s in ("suppress", "retain")}
     out = []

@@ -1,13 +1,20 @@
-"""Unsupported constructs must block both deterministic and checked-LLM dismissal.
+"""Evidence boundaries and input metadata isolation."""
 
-The sink deliberately looks constant: checking only tainted examples would allow
-the completeness guard to disappear without failing these regressions.
-"""
 import pytest
 
 from neurosym.refine import deterministic, gate
 
-from helpers import record_for
+from evidence_fixtures import analyze_fixture, extract_fixture_evidence
+
+
+def test_record_has_no_benchmark_ids(tmp_path):
+    record = extract_fixture_evidence(tmp_path, """
+def BenchmarkTest00123_post():
+    name = request.args.get("BenchmarkTest00123")
+    return open(name).read()
+""")
+    import json
+    assert "BenchmarkTest" not in json.dumps({k: record[k] for k in record if k != "file_sha256"})
 
 
 @pytest.mark.parametrize(
@@ -21,15 +28,15 @@ from helpers import record_for
     ids=["comprehension", "assignment-expression", "dynamic-eval", "delete"],
 )
 def test_unsupported_construct_blocks_constant_dismissal(tmp_path, statement, reason):
-    record = record_for(tmp_path, f"""
+    record = extract_fixture_evidence(tmp_path, f"""
 def handler():
     name = 'unused'
     {statement}
     return open(ROOT + '/fixed.txt')
 """)
-    facts = record["facts"]
-    assert facts["sink_value_kind"] in ("constant", "trusted")
-    assert not facts["complete"] and reason in facts["incomplete_reasons"]
+    analyze_fixture = record["facts"]
+    assert analyze_fixture["sink_value_kind"] in ("constant", "trusted")
+    assert not analyze_fixture["complete"] and reason in analyze_fixture["incomplete_reasons"]
     assert deterministic(record)["decision"] == "retain"
 
     verdict = {

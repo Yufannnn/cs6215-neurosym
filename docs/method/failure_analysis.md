@@ -8,7 +8,7 @@ Run the checks with:
 python scripts/analyze_failure_modes.py
 ```
 
-Use `--write` to reproduce only [`results/analysis/post_review_2026_10_28/`](../results/analysis/post_review_2026_10_28/). The script uses Python's standard library and the pinned BenchmarkPython checkout documented in [reproducing.md](reproducing.md). It makes no model calls and performs no network fetch. The output contains:
+Use `--write` to reproduce only [`results/analysis/post_review_2026_10_28/`](../../results/analysis/post_review_2026_10_28/). The script uses Python's standard library and the pinned BenchmarkPython checkout documented in [reproducing.md](../reproducing.md). It makes no model calls and performs no network fetch. The output contains:
 
 - `audit.json`: named cases, gold labels, decisions, model rationales, evidence-file pointers, source lines, all six real-world mappings, existing statistical results, and canonical text SHA-256 hashes of 350 input files;
 - `summary.md`: component changes and gate categories;
@@ -20,11 +20,11 @@ For portable provenance, each hash covers the input decoded as UTF-8 without an 
 
 ## 1. The ceiling imposed by candidate generation
 
-Semgrep misses 23 of 58 vulnerable OWASP test cases. Fifteen contain a slice on the relevant flow and eight contain a subscript store/read; one slice case also contains a store. The mutually exclusive counts classify that overlapping case under slices. `audit.json` lists every missed case, its pinned source path and the slice/store source locations. These clues support the failure explanation already recorded in [the decision log](decisions.md); detecting a syntax pattern alone would not prove an engine bug.
+Semgrep misses 23 of 58 vulnerable OWASP test cases. Fifteen contain a slice on the relevant flow and eight contain a subscript store/read; one slice case also contains a store. The mutually exclusive counts classify that overlapping case under slices. `audit.json` lists every missed case, its pinned source path and the slice/store source locations. These clues support the failure explanation already recorded in [the decision log](../decisions.md); detecting a syntax pattern alone would not prove an engine bug.
 
 On the diagnostics, `container_alias1_vuln` is the sole baseline miss. The alias receives the `append` taint while the sink reads the original container. This case is absent from all downstream decisions. All four filters therefore inherit these misses.
 
-Among the 68 reported OWASP cases, D and E agree on every decision with both models: 35 vulnerable cases retained, 12 safe cases suppressed, and 21 safe cases retained. Their 47 correct agreements and 21 incorrect agreements should be read together. The remaining 21 false positives have the existing adjudicated categories: block-list ambiguity (8), always-rejecting relative prefix (5), `ConfigParser` key separation (4), and route-fixed segment (4). See [adjudications.csv](../data/adjudications.csv). The agreement establishes no incremental E gain on this set; it also locates the shared unresolved cases.
+Among the 68 reported OWASP cases, D and E agree on every decision with both models: 35 vulnerable cases retained, 12 safe cases suppressed, and 21 safe cases retained. Their 47 correct agreements and 21 incorrect agreements should be read together. The remaining 21 false positives have the existing adjudicated categories: block-list ambiguity (8), always-rejecting relative prefix (5), `ConfigParser` key separation (4), and route-fixed segment (4). See [adjudications.csv](../../data/adjudications.csv). The agreement establishes no incremental E gain on this set; it also locates the shared unresolved cases.
 
 ## 2. What evidence guidance changes relative to ordinary prompting
 
@@ -39,7 +39,7 @@ The primary diagnostic model changes nine decisions between L and E: five vulner
 
 Thus, unchanged aggregate FP removal (15/19) hides a swap of safe cases. The five recovered vulnerabilities include four model judgments and one fallback. The benefit belongs to the deployed evidence-guided configuration, including its fallback policy; it is not five independent examples of improved neural reasoning.
 
-The malformed-output count is also explicit: primary diagnostic L has three invalid replies, covering one vulnerable case (`canonicalize_only2_vuln`) and the two safe cases above. E has one missing-evidence case. With the smaller model, E's complete observed TP retention includes one missing-evidence fallback and one invalid-reply fallback (`overwrite2_vuln`). See [the original status table](../results/tables/status.md).
+The malformed-output count is also explicit: primary diagnostic L has three invalid replies, covering one vulnerable case (`canonicalize_only2_vuln`) and the two safe cases above. E has one missing-evidence case. With the smaller model, E's complete observed TP retention includes one missing-evidence fallback and one invalid-reply fallback (`overwrite2_vuln`). See [the original status table](../../results/tables/status.md).
 
 On OWASP, primary E corrects one vulnerable and ten safe L decisions, while regressing on nine other safe cases. The net is one additional FP removal and one recovered TP. Smaller-model E recovers six vulnerable cases, gains four safe suppressions, and loses fifteen other safe suppressions. These case swaps explain why comparing only total removals obscures the decisions responsible for the trade-off.
 
@@ -47,10 +47,10 @@ On OWASP, primary E corrects one vulnerable and ten safe L decisions, while regr
 
 | Case | D → E/EC | Decisive source behavior | Outcome |
 |---|---|---|---|
-| [`canonicalize_only2_safe`](../data/diagnostics/test/canonicalize_only2_safe.py) | retain → suppress | `normpath` followed by a root-plus-separator check | Correct extra removal |
-| [`named_sanitizer2_safe`](../data/diagnostics/test/named_sanitizer2_safe.py) | retain → suppress | `basename` plus rejection of empty, `.` and `..` | Correct extra removal |
-| [`prefix_confusion1_vuln`](../data/diagnostics/test/prefix_confusion1_vuln.py) | retain → suppress | Bare `startswith(ROOT)` also accepts sibling directory prefixes | Wrong dismissal |
-| [`alternate_branch2_vuln`](../data/diagnostics/test/alternate_branch2_vuln.py) | retain → suppress | An attacker-controlled `strict` parameter disables rejection | Wrong dismissal |
+| [`canonicalize_only2_safe`](../../data/diagnostics/test/canonicalize_only2_safe.py) | retain → suppress | `normpath` followed by a root-plus-separator check | Correct extra removal |
+| [`named_sanitizer2_safe`](../../data/diagnostics/test/named_sanitizer2_safe.py) | retain → suppress | `basename` plus rejection of empty, `.` and `..` | Correct extra removal |
+| [`prefix_confusion1_vuln`](../../data/diagnostics/test/prefix_confusion1_vuln.py) | retain → suppress | Bare `startswith(ROOT)` also accepts sibling directory prefixes | Wrong dismissal |
+| [`alternate_branch2_vuln`](../../data/diagnostics/test/alternate_branch2_vuln.py) | retain → suppress | An attacker-controlled `strict` parameter disables rejection | Wrong dismissal |
 
 These are exactly the four accepted `semantic_judgment_remaining` suppressions. The two benefits and two regressions account for the entire primary diagnostic difference between E and D. The result is a concrete boundary of the recognizers: broader model acceptance helps on two guards and over-trusts two others.
 
@@ -79,9 +79,9 @@ All observed primary diagnostic errors occur in the semantic category, but the o
 
 ## 5. Existing uncertainty and label sensitivity
 
-The archived paired intervals show five fewer wrongful suppressions for primary E versus L, with a 95% family-bootstrap interval of [-10, -1]; the smaller model's difference is -8 [-14, -3]. Primary E versus D has two extra wrongful suppressions [0, 5] and FP-removal difference 0.105 [0, 0.250]. These intervals concern the constructed families; they are not deployment-risk estimates. They are reproduced verbatim from [differences.md](../results/tables/differences.md) in the new audit JSON.
+The archived paired intervals show five fewer wrongful suppressions for primary E versus L, with a 95% family-bootstrap interval of [-10, -1]; the smaller model's difference is -8 [-14, -3]. Primary E versus D has two extra wrongful suppressions [0, 5] and FP-removal difference 0.105 [0, 0.250]. These intervals concern the constructed families; they are not deployment-risk estimates. They are reproduced verbatim from [differences.md](../../results/tables/differences.md) in the new audit JSON.
 
-Excluding the eight existing ambiguous OWASP labels changes D/E removal from 0.364 to 0.480 and smaller-model L from 0.697 to 0.640, with TP retention unchanged. The same decisions and official labels remain the primary evaluation. See [sensitivity.md](../results/tables/sensitivity.md).
+Excluding the eight existing ambiguous OWASP labels changes D/E removal from 0.364 to 0.480 and smaller-model L from 0.697 to 0.640, with TP retention unchanged. The same decisions and official labels remain the primary evaluation. See [sensitivity.md](../../results/tables/sensitivity.md).
 
 ## 6. Audit of the six real-world target pairs
 

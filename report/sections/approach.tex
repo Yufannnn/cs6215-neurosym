@@ -1,7 +1,7 @@
-\section{Approach}
+\section{Methodology}
 \label{sec:approach}
 
-Consider this excerpt from the vulnerable member of our \texttt{checked\_vs\_original1} diagnostic pair. Here \texttt{name} comes from a request and \texttt{ROOT} is a trusted directory.
+The vulnerable member of our \texttt{checked\_vs\_original1} diagnostic pair illustrates the problem, where \texttt{name} comes from a request and \texttt{ROOT} is a trusted directory.
 \begin{quote}
 \small
 \begin{verbatim}
@@ -13,27 +13,27 @@ return open(os.path.join(
     ROOT, urllib.parse.unquote(name))).read()
 \end{verbatim}
 \end{quote}
-The guard checks \texttt{candidate}. The file operation uses a path built from a newly decoded \texttt{name}, allowing encoded traversal to bypass the check. The safe member opens \texttt{candidate} directly. In the primary-model run, plain LLM triage dismissed the vulnerable warning; triage with extracted facts retained it.
+The guard checks \texttt{candidate}, whereas the file operation uses a path built from a newly decoded \texttt{name}, so encoded traversal bypasses the check. The safe member of the pair opens \texttt{candidate} directly. In the primary-model run, plain LLM triage dismissed the vulnerable warning, and triage with extracted facts retained it.
 
-Figure~\ref{fig:pipeline} shows the five configurations, abbreviated S, D, L, E and EC in the tables. S is Semgrep alone. L receives its warning and the enclosing function. D applies deterministic checks to extracted facts. E gives those facts to the LLM, and EC checks E's replies against the same facts. EC reuses every E response, making the effect of the gate directly measurable. We designed and implemented the extractor, checks, prompts and pipeline, comprising about 3{,}000 lines of Python. LLM calls use NUS SoCLaaS.
+Figure~\ref{fig:pipeline} shows the five configurations, in which L receives the warning and its enclosing function, D applies deterministic checks to the extracted facts, E gives those facts to the LLM, and EC checks the replies of E against the same facts. Because EC reuses every E response, the effect of the gate is directly measurable. We designed and implemented the extractor, checks, prompts and pipeline in about 3{,}000 lines of Python, and all LLM calls use NUS SoCLaaS.
 
-\paragraph{Design rationale.}
-The shared extractor makes the deterministic control and the evidence-guided configuration comparable. Values and branch feasibility address overwrites and infeasible flows; reaching definitions and guards address which path is checked and consumed. D applies a fixed set of recognizable safety patterns. E can judge additional guards using four explicit obligations, allowing us to measure both useful dismissals and mistakes beyond those patterns. Keeping EC as a separate post-verdict stage measures what its checks change independently of model generation. Our evidence is a bounded abstraction of one function; it supplies the specific facts needed for these comparisons.
+The shared extractor makes D and E comparable, because values and branch feasibility address overwrites and infeasible flows while reaching definitions and guards address which path is checked and which is consumed. D applies a fixed set of recognizable safety patterns, whereas E can judge further guards through four explicit obligations, which lets us measure both useful dismissals and mistakes beyond those patterns.
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  font=\footnotesize, >={Stealth[length=4pt]}, line width=0.5pt,
-  box/.style={draw, rounded corners=1.5pt, align=center, minimum width=1.72cm, minimum height=0.85cm, inner sep=2pt},
-  llm/.style={box, fill=black!10},
-  lab/.style={font=\scriptsize, inner sep=1pt}]
+  font=\footnotesize, >={Stealth[length=4pt]}, line width=0.5pt, draw=palNavy,
+  box/.style={draw=palNavy, fill=palMist, text=black, rounded corners=1.5pt, align=center, minimum width=1.72cm, minimum height=0.85cm, inner sep=2pt},
+  llm/.style={box, fill=palSky},
+  lab/.style={font=\scriptsize, inner sep=1pt, text=black}]
 \node[box] (S) at (0,0)     {\textbf{S}: Semgrep CE\\taint rule};
 \node[box] (X) at (2.8,0)   {evidence\\extractor};
 \node[box] (R) at (5.6,0)   {Evidence-\\Record};
 \node[llm] (L) at (0,-1.75)   {\textbf{L}: LLM on\\source};
 \node[box] (D) at (2.1,-1.75) {\textbf{D}: closed-set\\recognizers};
 \node[llm] (E) at (4.2,-1.75) {\textbf{E}: LLM on\\evidence};
-\node[box] (C) at (6.3,-1.75) {\textbf{EC}: evidence\\gate};
+\node[box, fill=palRose] (C) at (6.3,-1.75) {\textbf{EC}: evidence\\gate};
+\begin{scope}[palNavy]
 \draw[->] (S) -- node[lab, above] {alerts $A$} (X);
 \draw[->] (X) -- (R);
 \draw[->] (S) -- node[lab, right, align=left] {alert +\\function} (L);
@@ -44,94 +44,46 @@ The shared extractor makes the deterministic control and the evidence-guided con
 \draw[->] (E) -- (C);
 \draw[decorate, decoration={brace, mirror, amplitude=3pt}] (-0.86,-2.3) -- (7.16,-2.3)
   node[midway, below=3pt, lab] {each arm keeps or drops every alert in $A$};
+\end{scope}
 \end{tikzpicture}
-\caption{The five configurations. Shaded stages query the LLM.}
+\caption{The five configurations. Blue stages query the LLM.}
 \Description{Semgrep supplies warnings to ordinary LLM triage and an evidence extractor. Extracted facts feed deterministic refinement, evidence-guided LLM triage, and a gate that checks the evidence-guided model's unchanged replies.}
 \label{fig:pipeline}
 \end{figure}
 
 \subsection{Evidence extraction}
-For each alert we parse the enclosing function and run an intraprocedural abstract interpretation over its statements.
+For each alert we parse the enclosing function and run an intraprocedural abstract interpretation over its statements. Abstract values are finite sets of Python constants, including small lists, dicts and paths, together with \textsc{trusted} for an untainted configuration value, \textsc{unknown} for an unmodelled value and \textsc{tainted} for attacker-controlled data.
 
-\paragraph{Values.}
-Abstract values are finite sets of Python constants, including small lists, dicts and paths whose elements may themselves be abstract. Three further elements represent increasing uncertainty or attacker influence: \textsc{trusted} for an untainted configuration value, \textsc{unknown} for an unmodelled value, and \textsc{tainted} for attacker-controlled data under the policy.
+Our analysis walks each function in source order, folds constant expressions and interprets supported string, path and container operations element by element. Known conditions prune infeasible branches of \texttt{if}, \texttt{match} and conditional expressions, and loops iterate up to five times before widening marks the record incomplete. We also model short-circuit \texttt{and} and \texttt{or}, loop exits, exception handlers, \texttt{finally} blocks and imported exit calls such as \texttt{flask.abort}. Unmodelled library functions propagate their inputs as Semgrep does by default, and calls to functions defined in the analysed module produce unknown values. An \texttt{if} statement with one branch that always exits makes its condition a \emph{dominating guard} for the statements after it.
 
-\paragraph{Statements.}
-The analysis walks each function in source order, folds constant expressions and interprets supported string, path and container operations element by element. It models Python's operand-returning, short-circuit behaviour for \texttt{and} and \texttt{or}. Known conditions prune infeasible branches of \texttt{if}, \texttt{match} and conditional expressions, and the record marks definitions in those branches as infeasible. Loops iterate up to five times. Failure to converge triggers widening and marks the record incomplete. Loop exits receive separate handling so that a \texttt{break} bypasses the loop's \texttt{else}.
+The resulting \emph{EvidenceRecord} assigns stable IDs to statements and records the value, flags and dependencies of each definition, where the dependencies are the reaching definitions of the variables it reads. It also records branch feasibility, dominating guards, the abstract value of the sink and analysis completeness. Unsupported constructs such as comprehensions, reflection, nested-function calls and container aliasing mark the record incomplete, in which case D and EC retain the warning while E receives the flag and decides for itself. We assume that attacker data enters through declared sources, that library callees follow the modelled effects and that paths follow POSIX semantics.
 
-An exception handler starts from the join of states from which its \texttt{try} body may raise, including nested blocks. A sink inside \texttt{finally} also sees states at returns and exceptions. Imported exit calls such as \texttt{flask.abort} and \texttt{sys.exit} end a path after a binding check. Unmodelled library functions propagate their inputs, following Semgrep's default policy. Calls to functions defined in the analysed module produce unknown values because the analysis is intraprocedural.
-
-\paragraph{Guards.}
-An \texttt{if} statement with one branch that always exits makes its condition a \emph{dominating guard} for the statements after it, and enclosing conditions are recorded with the polarity required to reach the sink.
-
-\paragraph{The record.}
-The \emph{EvidenceRecord} assigns stable IDs to statements and records each definition's value, flags and dependencies. These dependencies are the reaching definitions of variables it reads. The record also includes branch feasibility, dominating guards, the sink's abstract value, analysis completeness and tainted definitions pruned as infeasible.
-
-\paragraph{Completeness.}
-Recognized unsupported constructs mark the record incomplete. These include non-converging loops, dynamic scope or reflection, comprehensions, \texttt{break} through \texttt{finally}, exception-suppressing context managers, nested-function calls and container aliasing or escape. D and EC retain warnings with incomplete records. E receives the incompleteness flag and makes its own decision. The implementation and regression tests specify the supported cases.
-
-\paragraph{Assumptions.}
-D assumes attacker data enters through declared sources and library callees follow the modelled data and reference effects. The analysis covers individual functions under POSIX path semantics, with symlinks outside its scope. Section~\ref{sec:correction} describes implementation errors found through adversarial tests and their corrections.
-
-\paragraph{Guard coverage.}
-Guard coverage uses reaching definitions. A guard \emph{constrains the sink value} when the definitions it reads lie in the sink's dependency slice. It \emph{covers every attacker flow} when each backward path from the sink to a source-reading definition crosses those guarded definitions. This detects checks on a separate value and checks confined to one branch. Later transformations of a checked value require further judgment, as explained below.
+A guard \emph{constrains the sink value} when the definitions it reads lie in the dependency slice of the sink, and it \emph{covers every attacker flow} when each backward path from the sink to a source-reading definition crosses those guarded definitions. Coverage detects checks on a separate value and checks confined to one branch.
 
 \subsection{Filtering the warnings}
-\paragraph{D: deterministic filtering.}
-D requires a complete record and accepts three reasons to suppress a warning: an unreachable sink, a constant or trusted sink value on every feasible path, or a recognized containment pattern. For containment, the sink must consume a single definition normalized by an imported \texttt{realpath} or \texttt{abspath}, or by \texttt{resolve()} on a \texttt{pathlib} path. A dominating guard must check that same definition using \texttt{v.startswith(root + os.sep)}, \texttt{commonpath([root, v]) == root}, or \texttt{v.is\_relative\_to(root)}. The root must come from constants or untainted locals whose definitions reach both guard and sink. D retains warnings protected by bare prefix checks, unnormalized containment checks or block-lists such as \texttt{'../' in name}. A reserved safe-API route remained inactive because the implementation has no such contracts.
+\paragraph{Deterministic filtering.}
+D requires a complete record and suppresses a warning only when the sink is unreachable, when the sink value is constant or trusted on every feasible path, or when the code matches a recognized containment pattern. Containment requires the sink to consume a single definition normalized by an imported \texttt{realpath} or \texttt{abspath} or by \texttt{resolve()} on a \texttt{pathlib} path, and a dominating guard must check that same definition with \texttt{v.startswith(root + os.sep)}, \texttt{commonpath([root, v]) == root} or \texttt{v.is\_relative\_to(root)}. The root must come from constants or untainted locals whose definitions reach both guard and sink. D retains warnings protected by bare prefix checks, unnormalized containment checks or block-lists such as \texttt{'../' in name}.
 
-\paragraph{L: ordinary triage.}
-The model receives the threat model, the warning's sink API, argument and line, and the line-numbered enclosing function. It returns JSON with a \texttt{retain}, \texttt{suppress} or \texttt{unknown} decision, one of five reason kinds, supporting lines and a short rationale.
+\paragraph{Plain triage.}
+The model receives the threat model, the sink API, argument and line of the warning, and the line-numbered enclosing function. It returns a JSON decision to retain, suppress or mark the warning unknown, together with one of five reason kinds, supporting lines and a short rationale.
 
-\paragraph{E: evidence triage.}
-E receives the same source and warning, a short fact digest and the full EvidenceRecord. It assesses four questions with statuses and cited IDs: \emph{control}, whether the attacker controls the value; \emph{flow}, whether it reaches the sink argument; \emph{confinement}, whether a check or safe API confines the consumed path; and \emph{coverage}, whether the safety argument holds on every path. The prompt instructs the model to suppress only when it refutes control or flow, or establishes both confinement and coverage. Response validation checks the schema and status vocabulary. E's obligation logic is a prompting instruction; EC applies the separate checks below.
+\paragraph{Evidence-guided triage.}
+E receives the same source and warning, a short fact digest and the full EvidenceRecord, and it assesses four obligations with statuses and cited IDs. \emph{Control} asks whether the attacker controls the value, \emph{flow} whether it reaches the sink argument, \emph{confinement} whether a check or safe API confines the consumed path, and \emph{coverage} whether the safety argument holds on every path. The prompt instructs the model to suppress a warning only when it refutes control or flow, or establishes both confinement and coverage. These obligations are a prompting instruction, and EC applies separate checks to the result.
 
-\paragraph{EC: the evidence gate.}
-EC checks E's existing responses. Accepting a suppression requires a valid reply, existing cited IDs, a complete record and a matching file hash. A constant or unreachable claim requires an untainted sink value; a safe-API claim requires a matched contract; and a guard claim requires dominance and dependency coverage. Accepted constant or unreachable claims receive the category \texttt{structural\_check\_passed}. Guard claims receive \texttt{trusted\_contract\_matched} when they match D's containment recognizer and \texttt{semantic\_judgment\_remaining} otherwise.
+\paragraph{The evidence gate.}
+EC checks each existing E response and accepts a suppression only when the reply is valid, the cited IDs exist, the record is complete and the file hash matches. A constant or unreachable claim also requires an untainted sink value, a safe-API claim requires a matched contract, of which the implementation has none, and a guard claim requires dominance and coverage. Accepted constant or unreachable claims receive the category \texttt{structural\_check\_passed}, whereas guard claims receive \texttt{trusted\_contract\_matched} when they match the containment recognizer of D and \texttt{semantic\_judgment\_remaining} otherwise. Since EC includes all the recognizers of D, its differences from D come from model judgments about further guards or from replies that miss or misjustify a deterministic suppression.
 
-The gate checks \emph{dependency consistency} within the extracted graph. Every tainted flow must pass through a definition read by the guard. This still admits a later transformation such as \texttt{name = target + '/../x'} after a check on \texttt{target}. The model must judge whether the predicate and subsequent transformations preserve confinement. The \texttt{semantic\_judgment\_remaining} category exposes these decisions. EC includes all D recognizers, so its differences from D arise from model judgments about additional guards or from model replies that miss or misjustify a deterministic suppression. The gate's validity also depends on the extractor's facts; the post-review counterexamples below demonstrate that even a record marked complete can contain errors.
-
-\subsection{A contract for structural checking}
+\subsection{The structural checking contract}
 \label{sec:contract}
-The gate's guarantee is relative to the extracted record. Let $G_a$ be the backward definition-dependency graph for alert $a$, $S_a$ the definitions read by its sink, and $O_a$ the recorded taint origins. An origin is tainted and either reads a declared source directly or has no tainted local dependency. Let $R_g$ be the definitions read by a recorded dominating condition $g$. The implemented coverage predicate is
-\begin{equation}
-\begin{split}
-\operatorname{Cover}(g,a) ={}& (R_g\cap\operatorname{Slice}(a)\ne\emptyset)\\
-&\land\neg\operatorname{DirectSource}(a)\\
-&\land\bigl(\operatorname{Reach}_{G_a\setminus R_g}(S_a\setminus R_g)\cap O_a=\emptyset\bigr).
-\end{split}
-\label{eq:cover}
-\end{equation}
-Removing the guarded definitions must cut every recorded path back to a taint origin. The direct-source check rejects a sink expression that reads attacker data outside those definitions. A guarded suppression passes EC when the common validity checks hold, the model asserts confinement, and at least one condition cited for confinement satisfies Equation~\ref{eq:cover}. The gate does not evaluate the guard predicate's security meaning or require the separately reported coverage status to be \texttt{holds}.
+The gate checks dependency consistency within the extracted record. For a cited dominating guard, it removes the definitions that the guard reads from the backward dependency graph of the alert and requires that no remaining path leads from the sink back to a taint origin, which is a tainted definition that reads a declared source or has no tainted local dependency. It also requires that the guard reads at least one definition in the slice of the sink and that the sink expression reads no attacker data outside the guarded definitions. A guarded suppression passes when these conditions hold for at least one condition that the model cites for confinement.
 
-For example, consider a normalized \texttt{target} checked against a trusted root, followed by
-\begin{quote}
-\small
-\begin{verbatim}
-name = target + '/../../secret.txt'
-return open(name).read()
-\end{verbatim}
-\end{quote}
-The dependency path from \texttt{name} to the request crosses \texttt{target}, so the structural condition can pass. With root \texttt{/srv/app/files} and target \texttt{/srv/app/files/child}, the prefix check succeeds and the new path resolves to \texttt{/srv/app/secret.txt}. D's containment recognizer checks the consumed definition and retains this warning; EC can accept the model's confinement claim as \texttt{semantic\_judgment\_remaining}. A regression documents this distinction and checks the path escape.
+The gate leaves the security meaning of the predicate to the model, so it admits a later transformation of a checked value. Suppose a normalized \texttt{target} passes a check against the root \texttt{/srv/app/files} and the handler then opens \texttt{target + '/../../secret.txt'}. Every dependency path crosses \texttt{target}, yet the opened path resolves to \texttt{/srv/app/secret.txt} when \texttt{target} is \texttt{/srv/app/files/child}. The recognizer of D checks the consumed definition and retains this warning, whereas EC can accept the confinement claim of the model as \texttt{semantic\_judgment\_remaining}, and a regression test documents the escape. Both D and EC also depend on the accuracy of the record, and \texttt{docs/method/technical\_contract.md} maps their conditions to supported constructs, code and regressions.
 
-D's suppression contract also depends on record accuracy: completeness together with an unreachable sink, an untainted sink value, or a matched containment pattern permits suppression. The safe-API branch remains inactive. Missing or incomplete evidence forces D and EC to retain; E can still judge incomplete evidence. Completeness requires no recorded unsupported case and no unknown sink value; it remains subject to implementation errors. The artifact's \texttt{docs/technical\_contract.md} maps these conditions to supported constructs, code and regressions.
+\subsection{Fair comparison and design iterations}
+L and E see the same function source under budgets of 12k input and 2k output tokens, with benchmark identifiers and category routes masked. Each warning receives one logical call per LLM configuration with at most one schema-repair retry, and cache keys include the prompt version and replicate ID so that fresh generations stay separate from archived responses. The \texttt{protocol-freeze} tag fixes the rule, split, prompts and analyzer before any test run.
 
-\subsection{Engineering for a fair comparison}
-L and E see the same function source with budgets of 12k input and 2k output tokens. Benchmark identifiers and category routes are masked. Each warning gets one logical call per LLM configuration and at most one schema-repair retry. Transport failures trigger logged retries with backoff. Cache keys include the prompt version and replicate ID, keeping fresh generations separate from archived responses. The \texttt{protocol-freeze} tag fixes the rule, split, prompts and analyzer before test runs. The pipeline checks those files against the tag and protects existing run directories from overwriting.
+The first prompt, p1, buried the facts inside evidence JSON, and E often ignored them or chose the wrong reason kind, so it removed 0.29 of the OWASP development false positives and EC removed 0.10. Prompt p2 puts a fact digest first, defines the reason kinds in the shared system prompt and lists every definition, after which both configurations reached 0.86. Development also exposed dropped \texttt{break} states, incorrect handling of \texttt{abort()} and missed container aliases, which we corrected before the freeze and recorded in \texttt{docs/decisions.md}.
 
-\subsection{Design iterations}
-The first prompt, p1, buried facts in evidence JSON. E often ignored them or chose the wrong reason kind, removing 0.29 of OWASP development false positives; EC removed 0.10. Prompt p2 puts a fact digest first, defines the reason kinds in the shared system prompt and lists every definition. Both configurations then reached 0.86. Development also exposed dropped \texttt{break} states, incorrect handling of \texttt{abort()} and missed container aliases. The label validator rejected four intended diagnostic labels. We corrected these issues before freezing the protocol and recorded the attempts in \texttt{docs/decisions.md}.
-
-\subsection{Post-review correctness corrections}
+\subsection{Post-review corrections}
 \label{sec:correction}
-Two post-experiment adversarial reviews by GPT Pro found unsafe programs that the extractor marked complete and safe. D would suppress these warnings whenever Semgrep reported the sink. One example used \texttt{commonpath([R, v]) != v}, which checks containment in the wrong direction. Others exposed errors in loop exits, exception handling, container aliases, short-circuit expressions, dictionary updates and shadowed API names. The fixes produced 34 unsafe regression programs and 10 safe controls. The second-round unsafe programs also have execution witnesses showing a path outside the root.
-
-The corrections are tagged \texttt{review-correction-1} and \texttt{review-correction-2}. Re-extraction preserved all 218 evidence records across 220 held-out alert slots; one unsupported warning lacks a record in each model's run. Offline replays reproduced every held-out decision and score. The first correction changed 16 real-world records. D retained all 16 warnings, and regenerated E replies preserved their decisions. Full counterexamples and correction logs are in \texttt{docs/review/} and \texttt{docs/decisions.md}. These tests establish the effect of the fixes on the archived results; the extractor's general soundness remains unproven.
-
-A subsequent engineering audit found two further unsafe cases: locally importing \texttt{abspath} or \texttt{abort} and then rebinding it to a function that neither normalizes nor exits. The local import bypassed the shadow check, so D accepted a false containment argument. Correction \texttt{review-correction-3} makes local non-import bindings invalidate this trust. Execution-backed regressions check the two escapes, an adjacent sanitizer case and a genuine-import safe control. Additional tests verify that unsupported constructs force retention even for a constant-looking sink. EC can still accept a wrong semantic verdict for the rebound normalizer; the test records that limitation.
-
-Comparing D-R3 with D-R2 on 814 archived alert slots at 173 source locations changes no extracted record, E prompt, D decision or EC check. Original runs and labels are preserved.
-
-A fourth review exposed import-scope errors: an unrelated function's import could overwrite a module alias, and imports from alternative branches shared one mutable dictionary. Both errors gave unsafe paths false containment matches. Correction \texttt{review-correction-4} resolves imports at each expression's lexical position and joins branch bindings. Conflicting bindings cannot certify a normalizer or exit call. Regression tests cover the two execution witnesses, adjacent scope and ordering cases, and genuine-import safe controls. EC's residual semantic route remains subject to incorrect model judgments.
-
-The D-R4 audit preserves all held-out benchmark records and prompts. Across 814 archived alert slots, 16 Whoogle slots acquire an incompleteness flag for a module wildcard import; D decisions and checks of the archived E verdicts are unchanged. These slots represent eight distinct vulnerable/fixed warnings repeated across original and corrected runs. The real-world E results retain their recorded implementation version: replies were not regenerated for these changed prompts. Archived replies are reused only with identical prompt inputs.
+After the experiments, two adversarial reviews by GPT Pro, a later engineering audit and a fourth review found unsafe programs that the extractor marked complete and safe, which D would suppress whenever Semgrep reported the sink. One program used \texttt{commonpath([R, v]) != v}, which checks containment in the wrong direction, and others exposed errors in loop exits, exception handling, container aliases, short-circuit expressions, dictionary updates, shadowed or locally rebound API names and import scoping. Four tagged corrections, \texttt{review-correction-1} to \texttt{review-correction-4}, fix these errors and add execution-backed regressions with safe controls, and offline replays reproduce every held-out decision and score after each correction. The first correction changed 16 real-world records, for which D still retained every warning and regenerated E replies kept their decisions, and the fourth added an incompleteness flag to 16 Whoogle alert slots without changing any D decision or gate check. The general soundness of the extractor remains open, and the semantic route of EC still depends on the judgment of the model.

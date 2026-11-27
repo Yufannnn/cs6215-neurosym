@@ -1,6 +1,6 @@
 \documentclass[sigconf]{acmart}
 
-\settopmatter{printacmref=false}
+\settopmatter{printacmref=false, printfolios=true}
 \setcopyright{none}
 \renewcommand\footnotetextcopyrightpermission[1]{}
 \acmConference[CS6215 Fall 2026]{CS6215 Advanced Topics in Program Analysis}{Fall 2026}{National University of Singapore}
@@ -9,6 +9,14 @@
 \usepackage{tabularx}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta, decorations.pathreplacing}
+% One palette for every figure; report/figures/make_figures.py uses the same values.
+\definecolor{palRose}{HTML}{E5C5C1}
+\definecolor{palLilac}{HTML}{DCD9E6}
+\definecolor{palSky}{HTML}{BECDDC}
+\definecolor{palSteel}{HTML}{90A8C5}
+\definecolor{palSlate}{HTML}{556C8D}
+\definecolor{palNavy}{HTML}{344C67}
+\definecolor{palMist}{HTML}{F0F4F8}
 
 \begin{document}
 \sloppy
@@ -38,7 +46,6 @@
 \input{sections/conclusion}
 \input{sections/ai_usage}
 
-\clearpage
 \balance
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{references}

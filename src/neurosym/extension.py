@@ -8,11 +8,11 @@ for claims that EC would accept as `semantic_judgment_remaining`:
      outside the sink's slice, so the attacker may be able to switch the check off.
 Results are reported separately as exploratory and must not be read as a held-out evaluation.
 """
-import json
 import re
 
 from . import refine, scoring
 from .config import RESULTS
+from .run_archive import load_alerts, load_decisions, load_evidence
 
 CONTAINMENT_SHAPE = re.compile(r"\.startswith\(|commonpath\(|is_relative_to\(")
 DIRECT_SOURCE = re.compile(r"\brequest\.|get_form_parameter|get_query_parameter|get_cookie")
@@ -38,19 +38,23 @@ def gate_plus(record, verdict, file_sha256=None) -> dict:
 
 def replay(run: str) -> dict:
     """Score EC+ on a saved run by replaying its E responses; returns metrics next to the frozen EC."""
-    d = RESULTS / "runs" / run
-    alerts = [json.loads(l) for l in (d / "baseline" / "alerts.jsonl").read_text().splitlines()]
-    E = {json.loads(l)["alert_id"]: json.loads(l) for l in (d / "decisions_E.jsonl").read_text().splitlines()}
-    dec = {"S": {a["alert_id"]: {"decision": "retain"} for a in alerts}, "EC": {}, "EC+": {}}
-    for a in alerts:
-        ev = d / "evidence" / f"{a['alert_id']}.json"
-        rec = json.loads(ev.read_text()) if ev.exists() else None
-        verdict = E[a["alert_id"]].get("verdict")
-        for arm, fn in (("EC", refine.gate), ("EC+", gate_plus)):
-            g = fn(rec, verdict, a["file_sha256"]) if rec else {"suppress": False}
-            dec[arm][a["alert_id"]] = {"decision": "suppress" if g["suppress"] else "retain"}
+    run_directory = RESULTS / "runs" / run
+    alerts = load_alerts(run_directory)
+    model_decisions = load_decisions(run_directory, "E")
+    decisions = {
+        "S": {alert["alert_id"]: {"decision": "retain"} for alert in alerts},
+        "EC": {},
+        "EC+": {},
+    }
+    for alert in alerts:
+        alert_id = alert["alert_id"]
+        record = load_evidence(run_directory, alert_id)
+        verdict = model_decisions[alert_id].get("verdict")
+        for arm, check in (("EC", refine.gate), ("EC+", gate_plus)):
+            suppress = record and check(record, verdict, alert["file_sha256"])["suppress"]
+            decisions[arm][alert_id] = {"decision": "suppress" if suppress else "retain"}
     from .cli import load_subjects
     split = "dev" if run.startswith("dev") else "test"
     corpus = ("owasp:" if "owasp" in run else "diag:") + split
     units = [{"unit": s.unit, "gold": s.gold, "family": s.family} for s in load_subjects(corpus, allow_unfrozen=True)]
-    return scoring.score(units, alerts, dec)["metrics"]
+    return scoring.score(units, alerts, decisions)["metrics"]

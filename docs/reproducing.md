@@ -1,6 +1,6 @@
 # Reproducing the CS6215 results
 
-Run commands from the repository root. The [README](../README.md) introduces the study; [release_checklist.md](release_checklist.md) records submission checks. Release verification, environment details and input hashes are recorded in `release_verification.json`.
+Run commands from the repository root. The [README](../README.md) introduces the study. The [submission checklist](submission/) links to the verification record, including the environments and input hashes.
 
 ## Prerequisites and installation
 
@@ -13,7 +13,7 @@ git -c core.autocrlf=false clone https://github.com/Yufannnn/cs6215-neurosym.git
 cd cs6215-neurosym
 git fetch --tags
 python3 -m venv .venv
-.venv/bin/python -m pip install -c constraints-linux-py312.txt -r requirements-reproduce.txt
+.venv/bin/python -m pip install -c requirements/constraints-linux-py312.txt -r requirements/requirements-reproduce.txt
 .venv/bin/python -m pip check
 ```
 
@@ -21,11 +21,11 @@ On Windows, use this installation block instead:
 
 ```powershell
 python -m venv .venv
-.venv/Scripts/python -m pip install -c constraints-windows-py312.txt -r requirements-reproduce.txt
+.venv/Scripts/python -m pip install -c requirements/constraints-windows-py312.txt -r requirements/requirements-reproduce.txt
 .venv/Scripts/python -m pip check
 ```
 
-Subsequent Python commands use `.venv/bin/python`; substitute `.venv/Scripts/python -X utf8` on Windows. The UTF-8 flag is required for table headings containing Unicode and for reading archived text consistently; without it, Python 3.12 on a cp1252 system fails while writing the difference table. `requirements-reproduce.txt` pins OpenAI SDK 3.37.0, pytest 9.1.1 and Semgrep 1.182.1. The constraint files pin transitive packages resolved and tested on their named platforms with Python 3.12. macOS users can install `-r requirements-reproduce.txt` without the platform-specific constraints; that environment has not been release-verified here.
+Subsequent Python commands use `.venv/bin/python`; substitute `.venv/Scripts/python -X utf8` on Windows. The UTF-8 flag is required for table headings containing Unicode and for reading archived text consistently; without it, Python 3.12 on a cp1252 system fails while writing the difference table. `requirements/requirements-reproduce.txt` pins OpenAI SDK 3.37.0, pytest 9.1.1 and Semgrep 1.182.1. The constraint files pin transitive packages resolved and tested on their named platforms with Python 3.12. macOS users can install `-r requirements/requirements-reproduce.txt` without the platform-specific constraints; that environment has not been release-verified here.
 
 **Fetch OWASP before regenerating tables.** Even the saved-result audit reads labels from its pinned CSV. Third-party downloads are omitted from the repository. These commands work in Bash and PowerShell:
 
@@ -55,7 +55,7 @@ The post-review failure analysis reads archived decisions and the pinned OWASP s
 .venv/bin/python scripts/analyze_failure_modes.py
 ```
 
-The default command prints its findings without writing. Add `--write` to reproduce the derived outputs under `results/analysis/post_review_2026_10_28/`, separate from frozen runs and score tables. See `docs/failure_analysis.md` for interpretation and limits.
+The default command prints its findings without writing. Add `--write` to reproduce the derived outputs under `results/analysis/post_review_2026_10_28/`, separate from frozen runs and score tables. See the [failure analysis](method/failure_analysis.md) for interpretation and limits.
 
 ## Mode 2: tests and corrected offline replay
 
@@ -82,7 +82,7 @@ The current `--correction` route checks source against `review-correction-4`. Ex
 .venv/bin/python -m neurosym.cli run --correction --offline --subjects owasp:test --name corr-local-owasp-q9b --model qwen3.5:9b
 ```
 
-`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare benchmark scores and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. `docs/release_verification.json` records the current release comparisons. The earlier R3 verification is retained in `docs/release_verification_r3.json`.
+`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare benchmark scores and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. See the [R4 release verification](submission/release_verification.json) and [earlier R3 record](submission/release_verification_r3.json) for the recorded comparisons.
 
 **Real-world replay is versioned separately.** R4 changes the extracted Whoogle evidence because module-level wildcard imports now make the analysis incomplete. Its historical E responses do not answer those changed prompts. R4's Whoogle E results have not been regenerated. The published real-world results and the verified public-cache replay use the preceding corrected implementation, `review-correction-3`, whose real-world inputs match the archived corrected responses. To replay them, create a separate worktree and virtual environment at that tag, then use the restoration utility from the current checkout to populate its cache:
 
@@ -90,7 +90,7 @@ The current `--correction` route checks source against `review-correction-4`. Ex
 git worktree add ../neurosym-r3 review-correction-3
 .venv/bin/python scripts/restore_public_cache.py --runs ../neurosym-r3/results/runs --output ../neurosym-r3/results/llm_cache
 .venv/bin/python -m venv ../neurosym-r3/.venv
-../neurosym-r3/.venv/bin/python -m pip install -c constraints-linux-py312.txt openai==3.37.0 pytest==9.1.1 semgrep==1.182.1 -e ../neurosym-r3
+../neurosym-r3/.venv/bin/python -m pip install -c requirements/constraints-linux-py312.txt openai==3.37.0 pytest==9.1.1 semgrep==1.182.1 -e ../neurosym-r3
 ```
 
 The installation command targets the R3 package explicitly. On Windows, substitute the Windows constraints file and `Scripts/python -X utf8` paths. From the R3 worktree run:
@@ -125,7 +125,7 @@ cd report
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-The output is `report/main.pdf`. On the verified Windows installation, build in place; MiKTeX's BibTeX invocation hangs with `-outdir=build`. Check for undefined citations and overfull boxes, inspect every PDF page, and verify 6–10 main-text pages including the AI Usage Statement plus at most one references page.
+The output is `report/main.pdf`. On the verified Windows installation, build in place; MiKTeX's BibTeX invocation hangs with `-outdir=build`. The [submission checklist](submission/) identifies the separately retained upload copy. Check for undefined citations and overfull boxes, inspect every PDF page, and verify 6–10 main-text pages including the AI Usage Statement plus at most one references page.
 
 ## Historical inputs and models
 

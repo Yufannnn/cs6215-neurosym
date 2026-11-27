@@ -1,18 +1,3 @@
 \section*{AI Usage Statement}
 
-Claude, Claude Code and Codex assisted with project planning, brainstorming, implementation, testing, analysis and writing. I made the final project decisions. The account below separates my decision-making role from the work performed by the assistants.
-
-\paragraph{Project planning.}
-Claude by Anthropic helped plan the project, and GPT Pro in ChatGPT helped refine an initial command-injection idea into the path-traversal study and its five configurations. The assistants proposed design and protocol choices, while I finalized the idea, made the final calls on the project direction and approach, and finalized the submission.
-
-\paragraph{Implementation and experiments.}
-Claude Code by Anthropic wrote the Semgrep rule, extractor, recognizers, gate, prompts, pipeline, tests, diagnostic programs and label validator. It ran the experiments and generated tables. Assistant proposals in the design log include the D/EC boundary, taint policy, family-grouped split, label validation and EC+ extension. Codex subsequently audited counterexamples, implemented further versioned correctness corrections, added regressions and checked reproduction. I retained final decision-making authority over these changes. The two evaluated Qwen models were accessed through NUS SoCLaaS as subjects of the triage comparison.
-
-\paragraph{Analysis and writing.}
-Claude Code drafted the report from saved outputs. Codex revised the report and README, checked primary literature sources and bibliographic metadata, and developed the comparative positioning, technical contract and case-level failure analysis. Scripts generate the experimental result tables from stored runs. I made the final calls on the report and am responsible for the submission.
-
-\paragraph{Review.}
-GPT Pro reviewed the artifact adversarially twice. Its counterexamples led to the versioned implementation and claim corrections in Section~\ref{sec:correction}.
-
-\paragraph{Safeguards.}
-The pre-test protocol tag, archived replies, stability log and per-request token and backend logs support auditing. Prompts are rebuilt deterministically. A restoration script reconstructs offline response-cache entries from published run records, including the first correction's real-world replies. A clean-checkout audit reproduces the score tables and all 880 refinement decisions in the four held-out runs with networking disabled. The report identifies development iterations, post-review corrections and post-hoc analyses.
+I used Claude, Claude Code, Codex and GPT Pro in ChatGPT to help me brainstorm and refine the project idea, find and discuss related literature, implement and test the code, run the experiments, review the artifact, and draft and revise this report. I made the final decisions on the project direction, method, results and writing, and I am responsible for the submission. The two Qwen models accessed through NUS SoCLaaS are the subjects of the triage comparison.
