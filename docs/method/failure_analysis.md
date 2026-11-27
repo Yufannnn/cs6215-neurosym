@@ -20,7 +20,7 @@ For portable provenance, each hash covers the input decoded as UTF-8 without an 
 
 ## 1. The ceiling imposed by candidate generation
 
-Semgrep misses 23 of 58 vulnerable OWASP test cases. Fifteen contain a slice on the relevant flow and eight contain a subscript store/read; one slice case also contains a store. The mutually exclusive counts classify that overlapping case under slices. `audit.json` lists every missed case, its pinned source path and the slice/store source locations. These clues support the failure explanation already recorded in [the decision log](../decisions.md); detecting a syntax pattern alone would not prove an engine bug.
+Semgrep misses 23 of 58 vulnerable OWASP test cases. Fifteen contain a slice on the relevant flow and eight contain a subscript store/read; one slice case also contains a store. The mutually exclusive counts classify that overlapping case under slices. `audit.json` lists every missed case, its pinned source path and the slice/store source locations. These clues support the failure explanation in the report; detecting a syntax pattern alone would not prove an engine bug.
 
 On the diagnostics, `container_alias1_vuln` is the sole baseline miss. The alias receives the `append` taint while the sink reads the original container. This case is absent from all downstream decisions. All four filters therefore inherit these misses.
 

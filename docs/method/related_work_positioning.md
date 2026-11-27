@@ -61,12 +61,3 @@ The source of truth is the current generated `report/tables/main.tex`, `gate.tex
 | Real-world cases | Six screened target pairs, four applicable. One confirmed-defect target has three related warnings; a separate fix-related target has two warnings with unresolved local exploitability; two applicable targets are missed. Fixed sites are neutral labels. |
 
 For filters, end-to-end recall equals baseline recall times retention. Zero observed losses give no guarantee about unseen cases. The extractor's soundness remains unproven. EC checks dependencies and cited evidence; later transformations can change a checked path. The report preserves the post-review corrections, 218 records across 220 held-out slots, and the post-hoc status of EC+.
-
-## Rubric and handoff
-
-- **Preliminaries (10%) / setting (10%):** explicit task boundary, source/sink policy, unit of scoring, subject construction and metric denominators.
-- **Design (30%):** independently implemented extractor, recognizers, obligations and gate; rationale for each component; concrete checked-versus-consumed-value example; assumptions and correction history.
-- **Evaluation (30%):** S → D → L/E → gate comparisons, four RQs, negative results, pattern-level explanations and separated real-world adjudication categories.
-- **Writing/disclosure (10%) / artifact (10%):** direct prose, bounded conclusions, verified bibliography, public repository link, reproducibility guide and explicit AI assistance.
-
-The initial positioning pass left three student-contribution confirmations and the historical Windows test limitation. A subsequent engineering pass resolved the disclosure using the student's confirmation, added correction D-R3 and verified 108 Linux passes plus 107 Windows passes with one explicit POSIX-only skip. See [student_confirmation.md](../submission/student_confirmation.md), [technical_contract.md](technical_contract.md) and [R3 verification record](../submission/release_verification_r3.json). Public access to [the artifact repository](https://github.com/Yufannnn/cs6215-neurosym) was verified through an unauthenticated web fetch on 28 October 2026. New revisions remain local pending publication authorization. The literature positioning and original experimental results are preserved.

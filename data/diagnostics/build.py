@@ -1,7 +1,7 @@
 """Generate the diagnostic paired programs and their manifest. Run: python data/diagnostics/build.py
 
-Development and held-out pairs use disjoint semantic families. Held-out families follow the plan's
-test families (docs/plan/PLAN.md section 7), each realised with two different code shapes. Reference
+Development and held-out pairs use disjoint semantic families. Held-out families follow the pre-registered
+test families, each realised with two different code shapes. Reference
 patterns: Python os.path / pathlib documentation, Flask send_from_directory documentation, and the
 OWASP Path Traversal guidance. Intended labels are re-checked mechanically by neurosym.diagnostics.validate().
 """

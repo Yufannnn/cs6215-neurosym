@@ -1,6 +1,6 @@
 # Experimental protocol
 
-Frozen before any test-split result is observed. Changes after the freeze are versioned corrections recorded in `docs/decisions.md`, and every affected arm is rerun. The plan this protocol implements is `docs/plan/PLAN.md`.
+Frozen before any test-split result is observed. Changes after the freeze are versioned corrections tagged `review-correction-1` to `review-correction-4`, and every affected arm is rerun.
 
 ## Task and scope
 
@@ -112,7 +112,7 @@ Implementation details fixed during development, before any test-split data was 
 
 ## Post-review amendment (2026-10-23, tag `review-correction-1`)
 
-- **Extractor correction.** The correctness correction D-R1 in `docs/decisions.md` changes only `src/neurosym/evidence.py`, plus run bookkeeping in `pipeline.py`/`cli.py`. Correction runs are named `corr-*` and are checked against tag `review-correction-1`. Results of the frozen runs are kept and reported as the primary evaluation.
+- **Extractor correction.** The correctness correction D-R1 changes only `src/neurosym/evidence.py`, plus run bookkeeping in `pipeline.py`/`cli.py`. Correction runs are named `corr-*` and are checked against tag `review-correction-1`. Results of the frozen runs are kept and reported as the primary evaluation.
 - **Policy location (correction of the text above).** No separate `configs/policy.yaml` exists. The policy is declared in three places that mirror each other:
   - the frozen Semgrep rule (`baseline/rules/cwe22-taint.yaml`);
   - the constants at the top of `src/neurosym/evidence.py`;

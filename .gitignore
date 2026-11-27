@@ -14,6 +14,11 @@ results/llm_cache/
 # course handout (not ours to redistribute)
 docs/course/source/
 
+# internal planning, review and submission notes and agent instructions stay local
+internal/
+CLAUDE.md
+AGENTS.md
+
 # LaTeX build output
 report/build/
 report/*.aux

@@ -89,7 +89,7 @@ If the OWASP checkout is already present, verify its pinned revision in place. T
 <details>
 <summary><strong>Release verification</strong></summary>
 
-The isolated R4 audit recorded **142 Linux passes**, **141 Windows passes and one POSIX-only skip**, and **880 matching decisions** across four offline benchmark replays. The historical real-world replay uses R3. [Verification record](docs/submission/release_verification.json)
+The isolated R4 audit recorded **142 Linux passes**, **141 Windows passes and one POSIX-only skip**, and **880 matching decisions** across four offline benchmark replays. The historical real-world replay uses R3.
 
 </details>
 
@@ -105,6 +105,6 @@ The isolated R4 audit recorded **142 Linux passes**, **141 Windows passes and on
 | [scripts/](scripts/) and [tests/](tests/) | Evaluation utilities, cache restoration and regression tests |
 | [results/](results/) | Archived warnings, model replies, decisions, tables and correction audits |
 | [report/](report/) | LaTeX sources, bibliography and report tables |
-| [docs/](docs/) | Course requirements, reproduction guide, method notes and submission records |
+| [docs/](docs/) | Reproduction guide, experimental protocol and method notes |
 
-Build the English ACM report from `report/` with `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`. The checklist identifies the retained upload copy. [Submission checklist](docs/submission/)
+Build the English ACM report from `report/` with `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`.

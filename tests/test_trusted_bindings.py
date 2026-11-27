@@ -12,7 +12,7 @@ from evidence_fixtures import extract_fixture_evidence
 from handler_runtime import any_path_outside_root, record_handler_paths
 
 
-IMPORT_SCOPE_FIXTURES = Path(__file__).resolve().parents[1] / "docs/review/professor-ta-2026-10-28"
+IMPORT_SCOPE_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "import_scope"
 
 REQUEST_ARGS = {"f": "../../secret.txt", "k": "f", "x": ""}
 

@@ -1,6 +1,6 @@
 # Reproducing the CS6215 results
 
-Run commands from the repository root. The [README](../README.md) introduces the study. The [submission checklist](submission/) links to the verification record, including the environments and input hashes.
+Run commands from the repository root. The [README](../README.md) introduces the study.
 
 ## Prerequisites and installation
 
@@ -82,7 +82,7 @@ The current `--correction` route checks source against `review-correction-4`. Ex
 .venv/bin/python -m neurosym.cli run --correction --offline --subjects owasp:test --name corr-local-owasp-q9b --model qwen3.5:9b
 ```
 
-`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare benchmark scores and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine. See the [R4 release verification](submission/release_verification.json) and [earlier R3 record](submission/release_verification_r3.json) for the recorded comparisons.
+`--offline` never falls back to a network request: a missing entry raises an error. Each successful run's `manifest.json` records `offline_replay: true` and `uncached_calls: 0`. Compare benchmark scores and per-alert decisions to the corresponding `test-*` archive by decision and alert ID; paths and run metadata can differ by machine.
 
 **Real-world replay is versioned separately.** R4 changes the extracted Whoogle evidence because module-level wildcard imports now make the analysis incomplete. Its historical E responses do not answer those changed prompts. R4's Whoogle E results have not been regenerated. The published real-world results and the verified public-cache replay use the preceding corrected implementation, `review-correction-3`, whose real-world inputs match the archived corrected responses. To replay them, create a separate worktree and virtual environment at that tag, then use the restoration utility from the current checkout to populate its cache:
 
@@ -125,7 +125,7 @@ cd report
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-The output is `report/main.pdf`. On the verified Windows installation, build in place; MiKTeX's BibTeX invocation hangs with `-outdir=build`. The [submission checklist](submission/) identifies the separately retained upload copy. Check for undefined citations and overfull boxes, inspect every PDF page, and verify 6–10 main-text pages including the AI Usage Statement plus at most one references page.
+The output is `report/main.pdf`. On the verified Windows installation, build in place; MiKTeX's BibTeX invocation hangs with `-outdir=build`. Check for undefined citations and overfull boxes, inspect every PDF page, and verify 6–10 main-text pages including the AI Usage Statement plus at most one references page.
 
 ## Historical inputs and models
 
@@ -140,4 +140,4 @@ git -C data/downloads/semgrep-rules checkout 16b9e6d45f10649f6a531ec4838ed992437
 
 The primary model was `qwen3-coder-next` (vLLM, fingerprint `vllm-0.26.0-1cf708c9`); the smaller comparison was `qwen3.5:9b` (Ollama, `reasoning_effort="none"`). Both used temperature 0, JSON output, 2,000 output tokens and at most 12,000 input tokens. See `configs/models.json` and the served-model/fingerprint fields in `results/llm_calls.jsonl`.
 
-Development runs (`dev-offline-D`, `dev-smoke`, `dev-p2`, `dev-final-owasp`, `dev-final-diag`) precede the freeze and are not test results. Correction tags and effects are recorded in `docs/decisions.md`. OWASP Benchmark for Python is GPL-3.0 and is fetched from its original repository; PyVul and real-world projects retain their original licences. The course handout is excluded from the public artifact.
+Development runs (`dev-offline-D`, `dev-smoke`, `dev-p2`, `dev-final-owasp`, `dev-final-diag`) precede the freeze and are not test results. Correction tags and their effects are listed in the [protocol](protocol.md). OWASP Benchmark for Python is GPL-3.0 and is fetched from its original repository; PyVul and real-world projects retain their original licences. The course handout is excluded from the public artifact.
