@@ -78,8 +78,8 @@ def gate() -> None:
     ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(5))
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=c, label=l) for _, l, c in keys[:4]]
-    ax.legend(handles=handles, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.38, 1.42),
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c, label=l) for _, l, c in keys]
+    ax.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.42, 1.42),
               handlelength=1.0, columnspacing=1.0)
     save(fig, "gate")
 
