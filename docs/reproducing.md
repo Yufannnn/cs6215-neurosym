@@ -73,7 +73,7 @@ Reconstruct the offline cache directly from published call records; no private c
 
 The utility reads `calls` in `results/runs/*/decisions_*.jsonl`, including schema-repair calls and corrected real-world replies. On a fresh checkout it reconstructs 689 response entries from 1,593 published call records. It restores exactly the content and response metadata consumed by the offline client, marks their reconstructed origin, and leaves unarchived request payloads and API envelope fields absent. Malformed keys and conflicting responses are rejected before writing; matching existing entries are preserved. `--output PATH` selects another directory for inspection, but the existing replay client reads `results/llm_cache/`. Use the restored entries with `--offline`.
 
-The current `--correction` route checks source against `review-correction-4`. Existing runs are protected from overwriting. These names are fresh in the released archive; change `local` if repeating a replay in the same checkout:
+The current `--correction` route checks source against `artifact-replay-r4`, the public snapshot of the R4 analyzer and protocol. The historical `review-correction-4` tag identifies the original correction. Existing runs are protected from overwriting. These names are fresh in the released archive; change `local` if repeating a replay in the same checkout:
 
 ```bash
 .venv/bin/python -m neurosym.cli run --correction --offline --subjects diag:test --name corr-local-diag-qcn --model qwen3-coder-next
