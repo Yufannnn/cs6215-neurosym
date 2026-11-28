@@ -9,7 +9,7 @@ from .run_archive import load_alerts, load_decisions
 RUNS = RESULTS / "runs"
 OUT_TEX, OUT_MD = ROOT / "report" / "tables", RESULTS / "tables"
 ARMS = ("S", "D", "L", "E", "EC")
-MAIN = [("OWASP test", "test-owasp-qcn", "qwen3-coder-next"), ("OWASP test", "test-owasp-q9b", "qwen3.5:9b"),
+MAIN = [("OWASP held-out", "test-owasp-qcn", "qwen3-coder-next"), ("OWASP held-out", "test-owasp-q9b", "qwen3.5:9b"),
         ("Diagnostic held-out", "test-diag-qcn", "qwen3-coder-next"), ("Diagnostic held-out", "test-diag-q9b", "qwen3.5:9b")]
 
 
@@ -50,7 +50,7 @@ def _write_table(name: str, tex: str | None, markdown: str) -> None:
 
 def subjects_table():
     rows = []
-    for label, split, units in (("OWASP dev", "dev", owasp.load("dev")), ("OWASP test", "test", owasp.load("test"))):
+    for label, split, units in (("OWASP dev", "dev", owasp.load("dev")), ("OWASP held-out", "test", owasp.load("test"))):
         rows.append((label, len(units), sum(u.vulnerable for u in units), sum(not u.vulnerable for u in units),
                      len({u.family for u in units})))
     for label, split in (("Diagnostic dev", "dev"), ("Diagnostic held-out", "test")):
@@ -75,7 +75,7 @@ def main_table():
         '\\toprule',
         ' & & & & & & & & & \\multicolumn{2}{c}{TP retention} & \\multicolumn{2}{c}{FP removal} & Wrongful \\\\',
         '\\cmidrule(lr){10-11}\\cmidrule(lr){12-13}',
-        'Subjects / model & Arm & TP & FP & FN & TN & Prec. & Rec. & F1 & Value & 95\\% CI & Value & 95\\% CI & supp. \\\\',
+        'Subjects / model & Config. & TP & FP & FN & TN & Prec. & Rec. & F1 & Value & 95\\% CI & Value & 95\\% CI & supp. \\\\',
         '\\midrule',
     ]
     md = ["| Subjects | Model | Arm | TP | FP | FN | TN | Precision | Recall | F1 | TP retention [95% CI] | FP removal [95% CI] | Wrongful supp. |",
@@ -209,7 +209,7 @@ def resources_table():
                    f"{m['llm']['prompt_tokens']:,} & {m['llm']['completion_tokens']:,} & {t:.0f} \\\\")
     total_uncached = sum(not x["cached"] for x in log)
     total_tokens = sum((x["prompt_tokens"] or 0) + (x["completion_tokens"] or 0) for x in log if not x["cached"])
-    md.append(f"\nWhole project to date (development + test + stability): {total_uncached} uncached requests, "
+    md.append(f"\nAll logged runs: {total_uncached} uncached completion requests, "
               f"{total_tokens:,} tokens (caps: 1,500 requests, 12M tokens).")
     tex += ["\\bottomrule", "\\end{tabular}"]
     _write_table("resources", "\n".join(tex) + "\n", "\n".join(md) + "\n")

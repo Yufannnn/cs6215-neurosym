@@ -46,7 +46,7 @@ def sample(runs):
 
 
 def run(runs=("test-owasp-qcn", "test-diag-qcn"), model="qwen3-coder-next", workers=2, offline=False, out=None):
-    """Fresh replicates (or, offline, a replay of the stored ones). With out, also writes every raw reply."""
+    """Run fresh replicates or replay replicates whose replies are already cached. With out, write each raw reply."""
     cfg = load_models()[model]
     picked = sample(runs)
     results, raw = [], []

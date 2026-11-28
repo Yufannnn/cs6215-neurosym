@@ -1,6 +1,6 @@
 # Experimental protocol
 
-Frozen before any test-split result is observed. Changes after the freeze are versioned corrections tagged `review-correction-1` to `review-correction-4`, and every affected arm is rerun.
+The original pre-test snapshot is preserved at `protocol-freeze`. This document describes the released protocol and records corrections tagged `review-correction-1` through `review-correction-4`. R4 reproduces the archived benchmark decisions. The reported real-world runs use the R3-compatible archive because R4 changed the Whoogle evidence and prompts. See the [reproduction guide](reproducing.md) for the replay commands and version boundaries.
 
 ## Task and scope
 
@@ -8,9 +8,9 @@ Python CWE-22 path traversal, POSIX path semantics. A **warning** is a Semgrep C
 
 The threat model covers attacker-controlled Flask request data (`request.args/form/values/headers/cookies/query_string/path/data/files/json`, `get_json()`) and the benchmark helpers declared in the policy. Symlinks, races and Windows paths are out of scope. The analysis is intraprocedural: one function containing the sink.
 
-## Shared policy (`configs/policy.yaml`)
+## Shared policy
 
-Sources, sinks, sanitizers and API contracts are declared once and used by both the Semgrep rule and our evidence extractor:
+The [Semgrep rule](../baseline/rules/cwe22-taint.yaml) and [evidence extractor](../src/neurosym/evidence.py) encode the policy. The [system prompt](../src/neurosym/prompts/system.txt) summarizes it for both LLM configurations, omitting the explicit sanitizer and two benchmark helper sources.
 
 - **Sinks:** builtin/`io`/`codecs`/`os` open; `pathlib.Path` file methods (`open`, `read_text`, `read_bytes`, `write_text`, `write_bytes`, `exists`, `is_file`, `is_dir`, `stat`, `unlink`, `iterdir`, `touch`, `mkdir`, `rmdir`); `os.path.exists/isfile/isdir/getsize/getmtime`; `os.remove/unlink/listdir/stat/scandir/rmdir/mkdir/makedirs`; `shutil` copy/move/rmtree; Flask `send_file` (path) and `send_from_directory` (directory argument only).
 - **Sanitizers:** `werkzeug.utils.secure_filename`.
@@ -28,21 +28,21 @@ All arms consume the same frozen baseline warnings.
 | ID | Definition |
 |---|---|
 | S | Semgrep CE 1.182.1, frozen rule `baseline/rules/cwe22-taint.yaml`, `--metrics=off` |
-| D | S, then drop a warning only if a closed-set deterministic recognizer proves it: (1) every reaching definition of the sink value is a constant (provable overwrite); (2) every tainted reaching definition lies on a provably infeasible branch (constant-folded condition); (3) a documented safe API applies with its preconditions met; (4) sound containment: the sink value is the `realpath`/`abspath`+`normpath` (or `Path.resolve()`) of a join with a trusted constant root, and a dominating guard on that same value checks `startswith(root + os.sep)`, `commonpath([root, v]) == root` or `is_relative_to(root)`, with the rejecting branch exiting |
+| D | S, then deterministic refinement. A complete record can justify suppression through an unreachable sink, a constant or trusted sink value, or a recognized containment guard on the same normalized definition. |
 | L | S, then LLM triage on the raw enclosing-function source (same function text as E), ordinary prompt, JSON verdict |
-| E | S, then LLM triage on our structured `EvidenceRecord` plus the four obligations (control, flow, confinement, coverage), JSON verdict with node IDs |
+| E | S, then LLM triage using the same source as L, a fact digest, a view of the evidence record and four obligations (control, flow, confinement, coverage). JSON verdicts include node IDs. |
 | EC | Same E responses (replayed, not regenerated), plus the evidence gate: suppress only if E proposes `suppress` and the gate passes |
 
-**EC gate.** It checks schema validity, that cited node IDs exist in the record, and the record's file hash. Then, by reason kind:
+**EC gate.** Accepting a suppression requires a schema-valid reply, a complete evidence record with a matching file hash and at least one cited ID. All cited IDs must exist. The remaining checks depend on the reason kind.
 
-- **constant/overwrite and unreachable-flow:** the corresponding extracted facts hold, and the evidence is complete for that claim.
-- **guarded confinement:** the cited guard exists and dominates the sink with the polarity required to reach it, constrains the same reaching definition as the value consumed at the sink with no redefinition in between, and every incoming tainted definition is covered. If the guard predicate matches a D containment recognizer, the result is `trusted`. Otherwise it is `semantic_judgment_remaining` and suppression is allowed only when the model's confinement obligation cites that guard. These cases are reported separately.
-- **trusted safe API:** the contract and its preconditions match.
-- **unresolved:** never suppresses.
+- **Constant/overwrite or unreachable-flow.** The sink is unreachable or its value is constant or trusted.
+- **Guarded confinement.** The confinement obligation must assert `holds` and cite a dominating guard. Its definitions must intersect the sink slice and cover every tainted dependency path. A guard matching D's containment recognizer receives `trusted_contract_matched`. Other accepted guards receive `semantic_judgment_remaining`.
+- **Trusted safe API.** This route requires a matched contract. The released extractor emits an empty `safe_api` field.
+- **Unresolved.** Retain the warning.
 
 Malformed output, timeouts, or evidence flagged incomplete for the claim all retain the warning.
 
-D and EC share the extractor. D gets no recognizer that EC's gate lacks, and vice versa. Neither is extended after any test result is seen.
+D and EC share the extractor and its deterministic facts. The [technical contract](method/technical_contract.md) specifies the dependency check and how it differs from D's same-definition containment check. The post-hoc EC+ variant is evaluated separately.
 
 ## Subjects
 
@@ -51,9 +51,9 @@ D and EC share the extractor. D gets no recognizer that EC's gate lacks, and vic
    - **Split:** seeded (seed 6215) greedy family split. The family of the design-exposed `BenchmarkTest00008` goes to development first; then whole shuffled families are added until there are about 30 development cases. Everything else is test. The split is written to `data/owasp_split.csv` and never changed.
    - Scoring unit: the test case. A case is reported if any warning inside its file remains.
 2. **Diagnostic pairs.** Development (12 pairs) and held-out (24 pairs) sets are written separately, from independent reference patterns (Python `os.path` and `pathlib` docs, Flask `send_from_directory` docs, OWASP Path Traversal guidance).
-   - Each program's label is validated mechanically. A harness runs the handler with stubbed filesystem calls and attack payloads (`../`, absolute paths, encoded and nested variants), and checks whether any recorded path escapes the root. Programs whose validated behaviour disagrees with the intended label are fixed or dropped before freezing.
+   - A harness runs each handler with stubbed filesystem calls across 195 combinations of traversal inputs, benign inputs and settings. Every vulnerable handler has an escape witness. Every safe handler has a static justification and no witness in the finite runs.
    - Unit: the program. Pair accuracy requires both members correct.
-3. **Real-world (PyVul @ `1172bfd1`).** Up to 3 projects and 6–10 CWE-22 vulnerable/fixed target pairs.
+3. **Real-world (PyVul @ `1172bfd1`).** Six CWE-22 vulnerable/fixed target pairs from four projects.
    - Candidates are screened in a deterministic order (commit-level set, CWE-22, Python files changed, accessible revision) on feasibility only, and rejected candidates are recorded with reasons.
    - S runs on the files changed by the fix at the parent and fix revisions. Baseline coverage of every target is reported. Filter retention is evaluated only where S reports the target.
    - Other warnings are unlabeled. A fixed target is a negative only for that defect.
@@ -72,17 +72,17 @@ For a unit set with gold positives G, baseline-reported A and retained R:
 
 A zero denominator gives N/A. The scorer tests `recall = baseline recall × TP retention`.
 
-Uncertainty: 95% cluster bootstrap over families (OWASP) or pairs (diagnostics), 2,000 resamples, seed 6215. Paired arm differences are bootstrapped on the same resamples. Real-world results are case counts only.
+The 95% cluster bootstrap uses 2,000 resamples and seed 6215. Clusters are OWASP flow-template families and diagnostic semantic families. Paired arm differences are bootstrapped on the same resamples. Real-world results are case counts only.
 
 ## Models and budget
 
 Primary model: `qwen3-coder-next`. Small-model check: `qwen3.5:9b` with `reasoning_effort="none"` (non-thinking, verified on 22 Oct to disable reasoning).
 
-Decoding: temperature 0, `response_format=json_object`, 2,000 output tokens, at most 12,000 input tokens. Inputs over the cap retain the warning.
+Decoding: temperature 0, `response_format=json_object`, a 2,000-token output limit and an estimated 12,000-token limit on the initial prompt. An over-budget prompt causes retention.
 
-Calls: one logical call per warning per LLM arm, plus one fixed schema-repair retry that is logged. Concurrency is 3.
+Eligible warnings receive one logical call per LLM configuration, plus at most one logged schema-repair retry. E retains warnings without evidence before making any call. The benchmark concurrency is three.
 
-Caps: 1,500 uncached requests and 12M tokens. Stability: 30 development and test warnings, stratified by arm decision and drawn by a seeded rule, with 3 fresh replicates and the cache bypassed via the replicate ID.
+The project caps were 1,500 uncached completion requests and 12M tokens. The stability study sampled 30 held-out warnings with evidence records, stratified by the archived primary-model E decision. L and E each ran three fresh trials per warning. EC checked E's replies without an additional model request.
 
 ## Leakage controls
 
@@ -110,11 +110,10 @@ Implementation details fixed during development, before any test-split data was 
 - **Bootstrap clusters:** OWASP flow-template family; diagnostics semantic family (both pairs of a family together).
 - **Transport:** SoCLaaS rate-limits bursts of long prompts (`RateLimitError` seen at concurrency 3). The client retries transport errors with exponential backoff (honouring `Retry-After`) up to 7 attempts, and logs the retry count. Model answers are never retried except for the single schema-repair retry.
 
-## Post-review amendment (2026-10-23, tag `review-correction-1`)
+## Versioned corrections
 
-- **Extractor correction.** The correctness correction D-R1 changes only `src/neurosym/evidence.py`, plus run bookkeeping in `pipeline.py`/`cli.py`. Correction runs are named `corr-*` and are checked against tag `review-correction-1`. Results of the frozen runs are kept and reported as the primary evaluation.
-- **Policy location (correction of the text above).** No separate `configs/policy.yaml` exists. The policy is declared in three places that mirror each other:
-  - the frozen Semgrep rule (`baseline/rules/cwe22-taint.yaml`);
-  - the constants at the top of `src/neurosym/evidence.py`;
-  - the system prompt (`src/neurosym/prompts/system.txt`).
+- **R1.** Corrects containment, control-flow and alias handling. The [R1 comparison](../results/corrections/compare_evidence.json) records the impact on archived alerts.
+- **R2.** Corrects short-circuit evaluation, conditional expressions, dictionary mutation and shadowed bindings. The [R2 comparison](../results/corrections/compare_evidence_r2.json) audits the resulting records and decisions.
+- **R3.** Corrects locally imported names rebound by later assignments. The [R3 audit](../results/corrections/review_correction_3.json) records the comparison with R2. The reported real-world replies use the model inputs valid at R3.
+- **R4.** Corrects lexical import scoping. The [R4 audit](../results/corrections/review_correction_4.json) records 16 changed Whoogle prompt slots and zero changed D decisions or gate checks on archived replies. The public benchmark replay uses the R4 implementation.
 - **Safe-API route not implemented.** The `trusted_base_safe_api` recognizer in D and EC is an interface only: the frozen extractor always emits `safe_api: []`, so this route never fired in any run.

@@ -35,7 +35,7 @@
 |:--|:--|
 | **OWASP** · 134 held-out cases | Deterministic filtering and evidence-guided LLM triage made identical decisions. Both removed **12 of 33 false warnings** and retained **all 35 detected vulnerabilities**. |
 | **OWASP** · precision and recall | Precision rose from **51.5% to 62.5%**. Recall stayed at **60.3%**. |
-| **Diagnostics** · primary model | Adding extracted program facts reduced wrongful dismissals from **7 to 2** at the same false-positive removal rate. The evidence gate accepted both remaining wrong dismissals. |
+| **Diagnostics** · primary model | Evidence-guided triage reduced wrongful dismissals from **7 to 2** at the same false-positive removal rate. D removed **13 of 19 false positives** and retained **all 23 detected vulnerabilities**. The gate accepted both remaining E errors. |
 
 > [!NOTE]
 > The study starts from Semgrep warnings. Every refinement inherits the baseline’s misses. The [case-level analysis](docs/method/failure_analysis.md) traces where the methods agree and where their decisions diverge.
@@ -47,7 +47,7 @@
 | `S` · Semgrep | Produces the shared warnings using Semgrep CE 1.182.1. |
 | `D` · Deterministic | Filters warnings using extracted facts and deterministic rules. |
 | `L` · Plain LLM | Prompts the model with the warning and enclosing source. |
-| `E` · Evidence-guided LLM | Adds extracted program facts to the prompt. |
+| `E` · Evidence-guided LLM | Adds extracted program facts and four reasoning obligations to the prompt. |
 | `EC` · Evidence gate | Checks the facts cited in E’s existing replies before accepting a dismissal. |
 
 ## Reproduce
@@ -60,7 +60,7 @@ Use Git and Python 3.12. The saved-result audit reads archived runs and pinned l
 ```powershell
 python -m venv .venv
 .venv/Scripts/python -m pip install -c requirements/constraints-windows-py312.txt -r requirements/requirements-reproduce.txt
-git -c core.autocrlf=false clone https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
+git clone --config core.autocrlf=false https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
 git -C data/downloads/BenchmarkPython checkout f1291485808b66e20ddb6b01b10dc71b3df8c8ba
 .venv/Scripts/python -X utf8 -m neurosym.cli tables
 .venv/Scripts/python -X utf8 scripts/realworld_eval.py
@@ -75,7 +75,7 @@ git diff --exit-code -- report/tables results/tables
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -c requirements/constraints-linux-py312.txt -r requirements/requirements-reproduce.txt
-git -c core.autocrlf=false clone https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
+git clone --config core.autocrlf=false https://github.com/OWASP-Benchmark/BenchmarkPython.git data/downloads/BenchmarkPython
 git -C data/downloads/BenchmarkPython checkout f1291485808b66e20ddb6b01b10dc71b3df8c8ba
 .venv/bin/python -m neurosym.cli tables
 .venv/bin/python scripts/realworld_eval.py

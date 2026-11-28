@@ -75,7 +75,7 @@ Dependencies connect the guard to `target`, but an empty `strict` argument bypas
 
 The gate rejects no observed wrongful E suppression. In primary OWASP case `BenchmarkTest00091`, E reaches a correct decision for a constant sink value but also cites a guard that does not dominate the sink. EC blocks the suppression. The smaller model's five correct rejections arise from invalid evidence IDs. Raw gate explanations and E rationales are preserved per warning in `audit.json`.
 
-All observed primary diagnostic errors occur in the semantic category, but the other categories are not thereby proven safe. They depend on the extractor, which has required three post-review correctness corrections, including the latest fix for local-import rebinding. This analysis uses the original archived decisions unchanged; it does not rerun the corrected extractor or replace historical evidence. Sample counts describe these runs; they do not establish universal contracts or future safety.
+Both accepted wrongful E suppressions with the primary diagnostic model fall in the semantic category. Every category depends on the extractor, which required four post-review corrections through the lexical import-scope fix. This analysis uses the original archived decisions unchanged; it does not rerun the corrected extractor or replace historical evidence. Sample counts describe these runs; they do not establish universal contracts or future safety.
 
 ## 5. Existing uncertainty and label sensitivity
 

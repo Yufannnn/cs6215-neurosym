@@ -19,7 +19,7 @@ FROZEN_PATHS = ["baseline/rules", "configs", "data/owasp_split.csv", "data/diagn
                 "src/neurosym/pipeline.py", "src/neurosym/llm.py", "src/neurosym/owasp.py"]
 # Correction runs use the public artifact snapshot of the R4 method and protocol.
 # Existing run manifests preserve their original correction version.
-CORRECTION_TAG = "artifact-replay-r4"
+CORRECTION_TAG = "artifact-replay-r4-v2"
 
 
 @dataclass(frozen=True)
